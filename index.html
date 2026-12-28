@@ -596,6 +596,26 @@ dialog::backdrop{background:rgba(23,17,42,.6)}
 .mic-row{display:flex;align-items:center;gap:14px;margin:0}#mic-note{border:var(--bw2) solid var(--edge);border-radius:12px;margin-bottom:12px}
 .board-heard{font-size:1.1rem;min-height:1.5em;color:var(--ink)!important}.board-heard strong{font-size:1.4rem}
 @media (max-width:719px){.look-btn{margin-left:auto}}
+/* ---------- mélodies ---------- */
+body.in-tune #tr-chords,body:not(.in-tune) #tr-tune{display:none!important}
+.song-mode{margin:14px 0 12px;max-width:460px}
+@media (max-width:480px){#tn-settings{font-size:0;gap:0;padding:0 12px}#tn-settings svg{margin:0}}
+.tune-start{color:var(--muted);font-weight:600;font-size:.88rem}
+.kn{font-size:9.5px!important;font-weight:700!important;fill:#6B5B4A}.kn.r{fill:#1C100C}
+.tn-box{max-width:1000px;margin:0 auto;padding:14px 16px 0}
+.tn-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tn-steps button{appearance:none;background:var(--surface);color:var(--ink);border:var(--bw2) solid var(--edge);border-radius:14px;padding:9px 6px;font:600 .86rem/1.25 var(--font);min-height:58px}
+.tn-steps button b{display:block;font-size:1.05rem;font-weight:800}
+.tn-steps button[aria-pressed="true"]{background:var(--coral);color:var(--on-coral);border-color:var(--coral)}
+.tn-tip{margin:10px 0 12px;color:var(--muted)}
+.tn-sheet svg{margin-bottom:8px}
+.tnn rect{opacity:.55}.tnn text{font-family:var(--font);font-weight:800;fill:#1C100C;text-anchor:middle}
+.tnn.is-current rect{opacity:1;stroke:var(--ink);stroke-width:2}
+.tnn.is-ok rect{fill:var(--kok);opacity:1}.tnn.is-late rect{fill:var(--kno);opacity:1}
+.tnb{font:700 10px var(--font);fill:#FFF6E6}
+.ear.is-bad .ear-dot{background:var(--kno);animation:none}.ear.is-bad .ear-text{color:var(--ink)}
+.diag summary{cursor:pointer;font-weight:700;min-height:32px}
+.diag pre{white-space:pre-wrap;word-break:break-word;font:500 .78rem/1.5 var(--mono,monospace);background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px;margin:0 0 12px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 </style>
@@ -626,7 +646,8 @@ dialog::backdrop{background:rgba(23,17,42,.6)}
 
   <section class="view" id="v-chansons">
     <h1>Des chansons pour <span class="hl">s’entraîner</span></h1>
-    <p class="lede">Tu joues les accords qui accompagnent la chanson. L’app joue avec toi et la lecture attend tant que l’accord n’est pas bon. Pas besoin de lire une partition.</p>
+    <div class="choice song-mode" id="song-mode" role="group" aria-label="Type de morceaux"></div>
+    <p class="lede" id="song-lede"></p>
     <div class="filter" id="song-filter"></div>
     <div id="song-list"></div>
   </section>
@@ -640,6 +661,7 @@ dialog::backdrop{background:rgba(23,17,42,.6)}
         <li>Trouve la prise USB carrée à l’arrière du clavier, souvent marquée « USB TO HOST ».</li>
         <li>Relie-la au téléphone ou à l’ordinateur. Pour un téléphone Android, il faut un câble ou un adaptateur USB-C.</li>
         <li>Allume le clavier, puis touche le bouton et accepte la demande du navigateur.</li>
+        <li>Sur Android, utilise Chrome. Si rien n’est détecté, ouvre la notification « USB » du téléphone et choisis « MIDI ».</li>
       </ol>
       <p class="link-status" id="midi-status" role="status"></p>
       <button class="btn primary" id="midi-start">Relier mon clavier</button>
@@ -655,6 +677,11 @@ dialog::backdrop{background:rgba(23,17,42,.6)}
       <p class="board-heard" id="board-heard" aria-live="polite">Touche le clavier à l’écran pour l’entendre.</p>
       <div id="board"></div>
     </div>
+    <details class="card diag" id="diag-box"><summary>Ça ne marche pas ? Infos de dépannage</summary>
+      <p>Active l’essai au micro ou relie le clavier, joue quelques notes, puis copie ces lignes et envoie-les.</p>
+      <pre id="diag"></pre>
+      <button class="btn" id="diag-copy">Copier</button>
+    </details>
   </section>
 
   <section class="view" id="v-lecture">
@@ -700,9 +727,37 @@ dialog::backdrop{background:rgba(23,17,42,.6)}
     <div class="rhythm" id="rhythm"></div>
     <div class="sheet" id="sheet"></div>
   </section>
+
+  <section class="view" id="v-tune">
+    <div class="p-head">
+      <button class="back" id="tn-back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6l-6 6 6 6"/></svg>Chansons</button>
+      <div class="p-title"><strong id="tn-title"></strong><span id="tn-by"></span></div>
+      <button class="ibtn" id="tn-settings" aria-label="Réglages">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Réglages
+      </button>
+    </div>
+    <div class="now" id="tn-now">
+      <div class="now-row">
+        <div class="now-id"><div class="now-name" id="tn-name"></div><div class="now-fr" id="tn-finger"></div></div>
+        <div class="now-next">Ensuite<b id="tn-nextname"></b></div>
+      </div>
+      <div class="now-keys" id="tn-keys"></div>
+      <div class="ear" id="tn-ear" aria-live="polite"><span class="ear-dot"></span><span class="ear-text" id="tn-ear-text"></span><span class="ear-meter" aria-hidden="true"><i id="tn-level"></i></span></div>
+      <div class="wait" id="tn-wait" role="status"><p id="tn-wait-text"></p><button id="tn-replay">Réécouter la note</button><button id="tn-skip">Passer</button></div>
+      <div class="done" id="tn-done" role="status"><p id="tn-done-text"></p><button id="tn-again">Rejouer</button><button id="tn-next">Étape suivante</button></div>
+      <div class="note" id="tn-hint" role="status"><p id="tn-hint-text"></p><button id="tn-hint-close">Compris</button></div>
+    </div>
+    <div class="tn-box">
+      <div class="tn-steps" id="tn-steps" role="group" aria-label="Étape"></div>
+      <p class="tn-tip" id="tn-tip"></p>
+      <button class="btn" id="tn-listen">Écouter la mélodie</button>
+    </div>
+    <p class="capo p-input" id="tn-input"></p>
+    <div class="sheet tn-sheet" id="tn-sheet"></div>
+  </section>
 </main>
 
-<div class="transport">
+<div class="transport" id="tr-chords">
   <div class="transport-in">
     <div class="t-side">
       <button class="ibtn" id="btn-restart" aria-label="Recommencer au début">
@@ -722,6 +777,21 @@ dialog::backdrop{background:rgba(23,17,42,.6)}
         <button id="tempo-up" aria-label="Accélérer">+</button>
       </div>
     </div>
+  </div>
+</div>
+
+<div class="transport" id="tr-tune">
+  <div class="transport-in">
+    <div class="t-side"><button class="ibtn" id="tn-restart" aria-label="Recommencer au début">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v5h5"/><path d="M5.5 14.5A7.5 7.5 0 1 0 6.6 7L4 10"/></svg>
+      </button></div>
+    <button class="play" id="tn-play" aria-label="Lancer la lecture">
+      <svg class="disc" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="discGold2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EBD291"></stop><stop offset=".55" stop-color="#C9A45C"></stop><stop offset="1" stop-color="#9E7B34"></stop></linearGradient></defs><circle cx="32" cy="32" r="29"></circle></svg>
+      <svg class="pick" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4a28 28 0 1 0 0 56 28 28 0 1 0 0-56z"/></svg>
+      <svg class="ico ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>
+      <svg class="ico ico-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5h4.5v15H6zM13.5 4.5H18v15h-4.5z"/></svg>
+    </button>
+    <div class="t-side end"><div class="tempo" id="tn-tempo" role="group" aria-label="Tempo"><button id="tn-down" aria-label="Ralentir">−</button><output id="tn-out"></output><button id="tn-up" aria-label="Accélérer">+</button></div></div>
   </div>
 </div>
 
@@ -1009,12 +1079,13 @@ function renderPiano(midi, fs, dur) {
 /* ============================================================
    Analyse : énergie par demi-ton, chroma, reconnaissance d’accord
    ============================================================ */
-const AN_LO = 48, AN_HI = 72, AN_N = 16384, AN_K = 34;   // Do3 (131 Hz) à Do5 (523 Hz) : la zone de la main droite
+const AN_LO = 48, AN_HI = 72, AN_N = 16384, AN_K = 34;   // une fenêtre de deux octaves ; Do3 (131 Hz) à Do5 (523 Hz) pour la première
+const AN_TOP = 96;                                         // on écoute jusqu’à Do7 : la main droite peut jouer une ou deux octaves plus haut
 function compress(v) { return v < 0.04 ? 0 : Math.pow(v, 0.6); }
 
 function makeAnalyzer(fs) {
   const kern = [];
-  for (let m = AN_LO; m <= AN_HI; m++) {
+  for (let m = AN_LO; m <= AN_TOP; m++) {
     const f = midiHz(m), len = Math.min(AN_N, Math.round(AN_K * fs / f));
     const c = new Float32Array(len), s = new Float32Array(len);
     let sw = 0;
@@ -1024,7 +1095,7 @@ function makeAnalyzer(fs) {
     }
     kern.push({ len: len, c: c, s: s, norm: 2 / sw });
   }
-  const amp = new Float32Array(AN_HI - AN_LO + 1);
+  const amp = new Float32Array(AN_TOP - AN_LO + 1), sorted = new Float32Array(AN_TOP - AN_LO + 1), W = AN_HI - AN_LO + 1;
   return {
     fs: fs, size: AN_N,
     analyze: function (buf) {
@@ -1039,7 +1110,13 @@ function makeAnalyzer(fs) {
         for (let i = 0; i < len; i++) { const x = buf[off + i]; re += x * c[i]; im += x * s[i]; }
         amp[k] = Math.sqrt(re * re + im * im) * K.norm;
       }
-      return { rms: rms, amp: amp, chroma: chromaOf(amp) };
+      sorted.set(amp); sorted.sort();
+      const max = sorted[sorted.length - 1], mid = sorted[sorted.length >> 1];
+      // trois fenêtres de deux octaves (Do3, Do4, Do5) : l’accord est reconnu à la hauteur où il est vraiment joué
+const peak = (i, j) => { let m = 0; for (; i < j; i++) if (amp[i] > m) m = amp[i]; return m; };
+      // une fenêtre haute ne compte que s’il n’y a rien de fort en dessous : sinon on y lirait des harmoniques
+      const wins = [0, 12, 24].filter(o => peak(o, o + W) >= 0.3 * max && peak(0, o) < 0.3 * max).map(o => chromaOf(amp.subarray(o, o + W)));
+      return { rms: rms, amp: amp, chroma: wins[0] || chromaOf(amp.subarray(0, W)), chromas: wins, tonal: max > 0.00012 && max > 4.5 * mid };
     }
   };
 }
@@ -1092,6 +1169,171 @@ function judge(chroma, expected, tolId) {
   return { ok: sim >= tol.sim && allTones && sim >= rival - tol.margin, sim: sim, best: best, bestSim: bestSim, tones: tones };
 }
 
+// Même jugement, à la hauteur (octave) où l’accord ressort le mieux.
+function judgeHeard(res, expected, tolId) {
+  let best = null;
+  (res.chromas.length ? res.chromas : [res.chroma]).forEach(c => { const j = judge(c, expected, tolId); if (!best || (j.ok && !best.ok) || (j.ok === best.ok && j.sim > best.sim)) best = j; });
+  return best;
+}
+
+/* ============================================================
+   Écoute d’une note seule : quelle touche sonne, et quand a-t-elle été frappée ?
+   ============================================================ */
+const NT_H = [0, 12, 19, 24, 28, 31], NT_G = [1, 0.75, 0.55, 0.4, 0.25, 0.2];
+// Force de chaque note : son fondamental et ses harmoniques. Renvoie la plus probable.
+function noteOf(amp) {
+  const n = amp.length;
+  let max = 0;
+  for (let i = 0; i < n; i++) if (amp[i] > max) max = amp[i];
+  const sal = new Float32Array(n), v = i => (i < n ? compress(amp[i] / max) : 0);
+  let best = -1;
+  if (max > 0) for (let i = 0; i < n; i++) {
+    if (amp[i] < 0.12 * max || (i > 0 && amp[i - 1] > amp[i]) || (i + 1 < n && amp[i + 1] > amp[i])) continue;    // un vrai sommet du spectre
+    let s = 0;
+    for (let h = 0; h < NT_H.length; h++) s += NT_G[h] * v(i + NT_H[h]);
+    sal[i] = s;
+    if (best < 0 || s > sal[best]) best = i;
+  }
+  return { midi: best < 0 ? -1 : AN_LO + best, sal: sal, top: best < 0 ? 0 : sal[best], max: max };
+}
+// Dernière frappe dans les 0,3 s écoulées : saut brusque d’énergie dans l’aigu (le marteau). Renvoie son ancienneté en s, ou -1.
+function lastStrike(buf, fs) {
+  const hop = Math.round(fs * 0.01), K = 34, N = buf.length, e = [];
+  for (let k = 0; k < K; k++) { let s = 0; for (let i = N - (K - k) * hop; i < N - (K - k - 1) * hop; i++) { const d = buf[i] - buf[i - 1]; s += d * d; } e.push(Math.sqrt(s / hop)); }
+  for (let k = K - 1; k >= 5; k--) {
+    const prev = (e[k - 2] + e[k - 3] + e[k - 4] + e[k - 5]) / 4;
+    if (e[k] > 1.45 * prev + 0.00003 && e[k] >= e[k - 1]) { let j = k; while (j > 5 && e[j - 1] > 1.2 * prev) j--; return (K - j) * 0.01; }
+  }
+  return -1;
+}
+// Suit une mélodie au micro. expect(pc) fixe la note attendue ; push() est appelé à chaque analyse.
+class NoteEar {
+  constructor() { this.reset(); }
+  reset() { this.pc = -1; this.prev = -1; this.since = 0; this.run = 0; this.bad = 0; this.wrong = -1; this.hist = []; }
+  expect(pc, t) { this.prev = this.pc; this.pc = pc; this.since = t; this.run = 0; this.bad = 0; this.wrong = -1; this.hist = []; }
+  // res : analyse ; strike : ancienneté de la dernière frappe ; renvoie 'ok', 'wrong' ou ''
+  push(res, strike, t) {
+    const nt = noteOf(res.amp), hit = strike >= 0 ? t - strike : -1;
+    let own = 0, ownSal = 0;                                     // la note attendue, à n’importe quelle octave
+    for (let i = ((this.pc - AN_LO) % 12 + 12) % 12; i < res.amp.length; i += 12) { if (res.amp[i] > own) own = res.amp[i]; if (nt.sal[i] > ownSal) ownSal = nt.sal[i]; }
+    // la note vient-elle de repartir ? On compare au creux récent, une fois l’attaque précédente passée.
+    let low = own;
+    this.hist = this.hist.filter(h => t - h.t < 0.6);
+    this.hist.forEach(h => { if (h.a < low) low = h.a; });
+    if (t > this.since + 0.1) this.hist.push({ t: t, a: own });
+    if (!res.tonal || nt.midi < 0) { this.run = 0; return ''; }
+    const heard = nt.midi % 12, fresh = hit > this.since + 0.03, again = this.prev === this.pc, rise = own > (again ? 1.22 : 1.6) * low + 0.00002;
+    let good = false;
+    if (heard === this.pc) good = !again || fresh || rise;    // note répétée : il faut une nouvelle frappe
+    else if (ownSal > 0.55 * nt.top && rise) good = true;                     // la note précédente (ou la basse) sonne encore par-dessus
+    if (good) { this.wrong = -1; this.bad = 0; if (++this.run >= 2) return 'ok'; return ''; }
+    this.run = 0;
+    if (heard !== this.pc && heard !== this.prev && t > this.since + 0.25) { if (this.wrong === nt.midi) this.bad++; else { this.wrong = nt.midi; this.bad = 1; } if (this.bad === 6) return 'wrong'; }
+    return '';
+  }
+}
+
+/* ============================================================
+   Mélodies, note par note. Airs traditionnels et classiques du domaine public.
+   Note : nom anglais, « , » une octave plus bas, « ' » plus haut, « :2 » durée en temps ; r silence ; _ prolonge la note précédente.
+   ============================================================ */
+const TUNES = [
+  { id: 'n-clair', level: 1, title: 'Au clair de la lune', by: 'Traditionnel', bpb: 4, bpm: 104, form: 'A A B A',
+    A: ['C C C D | E:2 D:2 | C E D D | C:4', 'C | C:2 G:2 | C:2 G:2 | C'], B: ['D D D D | A,:2 A,:2 | D C B, A, | G,:4', 'G | D | G:2 D:2 | G'] },
+  { id: 'n-ode', level: 1, title: 'Hymne à la joie', by: 'Beethoven', bpb: 4, bpm: 108, form: 'A E B E',
+    A: ['E E F G | G F E D | C C D E | E:1.5 D:.5 D:2', 'C | G | C | G'], E: ['E E F G | G F E D | C C D E | D:1.5 C:.5 C:2', 'C | G | C | G:2 C:2'],
+    B: ['D D E C | D E:.5 F:.5 E C | D E:.5 F:.5 E D | C D G,:2', 'G | G | G | C:2 G:2'] },
+  { id: 'n-maman', level: 1, title: 'Ah ! vous dirai-je, maman', by: 'Traditionnel', bpb: 4, bpm: 100, form: 'A B A',
+    A: ['C C G G | A A G:2 | F F E E | D D C:2', 'C | F:2 C:2 | F:2 C:2 | G:2 C:2'], B: ['G G F F | E E D:2 | G G F F | E E D:2', 'C:2 F:2 | C:2 G:2 | C:2 F:2 | C:2 G:2'] },
+  { id: 'n-frere', level: 1, title: 'Frère Jacques', by: 'Traditionnel', bpb: 4, bpm: 104, form: 'A',
+    A: ['C D E C | C D E C | E F G:2 | E F G:2 | G:.5 A:.5 G:.5 F:.5 E C | G:.5 A:.5 G:.5 F:.5 E C | C G, C:2 | C G, C:2', 'C | C | C | C | C | C | C:1 G:1 C:2 | C:1 G:1 C:2'] },
+  { id: 'n-pont', level: 1, title: 'Sur le pont d’Avignon', by: 'Traditionnel', bpb: 4, bpm: 112, form: 'A',
+    A: ['C C C:2 | D D D:2 | E F G C | B, C D G, | C C C:2 | D D D:2 | E F G C | D B, C:2', 'C | G | C | G | C | G | C | G:2 C:2'] },
+  { id: 'n-jingle', level: 2, title: 'Vive le vent (refrain)', by: 'J. Pierpont', bpb: 4, bpm: 144, form: 'A E',
+    A: ['E E E:2 | E E E:2 | E G C:1.5 D:.5 | E:4 | F F F:1.5 F:.5 | F E E E:.5 E:.5 | E D D E | D:2 G:2', 'C | C | C | C | F | C | D | G'],
+    E: ['E E E:2 | E E E:2 | E G C:1.5 D:.5 | E:4 | F F F:1.5 F:.5 | F E E E:.5 E:.5 | G G F D | C:4', 'C | C | C | C | F | C | G | C'] },
+  { id: 'n-anniv', level: 2, title: 'Joyeux anniversaire', by: 'Traditionnel', bpb: 3, bpm: 104, pickup: 1, form: 'P A',
+    P: ['G,:.5 G,:.5', '-'], A: ['A, G, C | B,:2 G,:.5 G,:.5 | A, G, D | C:2 G,:.5 G,:.5 | G E C | B, A, F:.5 F:.5 | E C D | C:3', 'C | G | G | C | C | F | C:2 G:1 | C'] },
+  { id: 'n-saints', level: 2, title: 'When the Saints Go Marching In', by: 'Traditionnel', bpb: 4, bpm: 144, pickup: 3, form: 'P A',
+    P: ['C E F', '-'], A: ['G:4 | r C E F | G:4 | r C E F | G:2 E:2 | C:2 E:2 | D:4 | r E E D | C:3 C | E:2 G G | F:2 E F | G:2 E:2 | C:2 D:2 | C:4', 'C | C | C | C | C | C | G | G | C | C | F | C | G | C'] },
+  { id: 'n-largo', level: 2, title: 'Symphonie du Nouveau Monde (largo)', by: 'Dvořák', bpb: 4, bpm: 60, form: 'A B B A',
+    A: ['E:1.5 G:.5 G:2 | E:1.5 D:.5 C:2 | D:1.5 E:.5 G:1.5 E:.5 | D:4 | E:1.5 G:.5 G:2 | E:1.5 D:.5 C:2 | D:1.5 E:.5 D:1.5 C:.5 | C:4', 'C | C | G | G | C | C | G | C'],
+    B: ["A:1.5 C':.5 C':2 | B G A:2 | A C' B G | A:4", 'F | G:2 F:2 | F:2 G:2 | F'] },
+  { id: 'n-susanna', level: 2, title: 'Oh! Susanna', by: 'S. Foster', bpb: 4, bpm: 132, pickup: 1, form: 'P A B E',
+    P: ['C:.5 D:.5', '-'], A: ['E G G:1.5 A:.5 | G E C:1.5 D:.5 | E E D C | D:3 C:.5 D:.5 | E G G:1.5 A:.5 | G E C:1.5 D:.5 | E E D D | C:4', 'C | C | C | G | C | C | C:2 G:2 | C'],
+    B: ['F:2 F:2 | A A:2 A | G G E C | D:3 C:.5 D:.5', 'F | F | C | G'], E: ['E G G:1.5 A:.5 | G E C:1.5 D:.5 | E E D D | C:4', 'C | C | C:2 G:2 | C'] },
+  { id: 'n-sapin', level: 2, title: 'Mon beau sapin', by: 'Traditionnel', bpb: 3, bpm: 96, pickup: 1, form: 'P A F B E',
+    P: ['G,', '-'], A: ['C:.75 C:.25 C D | E:.75 E:.25 E:1.5 E:.5 | D:.5 E:.5 F B, | D C G,', 'C | C | G | G:1 C:2'],
+    F: ['C:.75 C:.25 C D | E:.75 E:.25 E:1.5 E:.5 | D:.5 E:.5 F B, | D C r:.5 G:.5', 'C | C | G | G:1 C:2'],
+    B: ['G:.5 E:.5 A:1.5 G:.5 | G:.5 F:.5 F:1.5 F:.5 | F:.5 D:.5 G:1.5 F:.5 | F:.5 E:.5 E G,', 'C:1 F:2 | D | G | C'],
+    E: ['C:.75 C:.25 C D | E:.75 E:.25 E:1.5 E:.5 | D:.5 E:.5 F B, | D C:2', 'C | C | G | G:1 C:2'] },
+  { id: 'n-grace', level: 2, title: 'Amazing Grace', by: 'Traditionnel', bpb: 3, bpm: 84, pickup: 1, form: 'P A',
+    P: ['G,', '-'], A: ['C:2 E:.5 C:.5 | E:2 D | C:2 A, | G,:2 G, | C:2 E:.5 C:.5 | E:2 D | G:3 | _:2 E | G:2 E:.5 C:.5 | E:2 D | C:2 A, | G,:2 G, | C:2 E:.5 C:.5 | E:2 D | C:3', 'C | C | F | C | C | G | G | G | C | C | F | C | C | G | C'] },
+  { id: 'n-nuit', level: 3, title: 'Douce nuit', by: 'F. X. Gruber', bpb: 3, bpm: 88, form: 'A',
+    A: ["G:1.5 A:.5 G | E:3 | G:1.5 A:.5 G | E:3 | D':2 D' | B:3 | C':2 C' | G:3 | A:2 A | C':1.5 B:.5 A | G:1.5 A:.5 G | E:3 | A:2 A | C':1.5 B:.5 A | G:1.5 A:.5 G | E:3 | D':2 D' | F':1.5 D':.5 B | C':3 | E':3 | C' G E | G:1.5 F:.5 D | C:3",
+      'C | C | C | C | G | G | C | C | F | F | C | C | F | F | C | C | G | G | C | C | C | G | C'] },
+  { id: 'n-brahms', level: 3, title: 'Berceuse', by: 'Brahms', bpb: 3, bpm: 76, pickup: 1, form: 'P A',
+    P: ['E:.5 E:.5', '-'], A: ["G:1.5 E:.5 E | G:2 E:.5 G:.5 | C' B:1.5 A:.5 | A G D:.5 E:.5 | F:1.5 D:.5 D:.5 E:.5 | F:2 D:.5 F:.5 | B:.5 A:.5 G B | C':2 C:.5 C:.5 | C':2 A:.5 F:.5 | G:2 E:.5 C:.5 | F G A | G:2 C:.5 C:.5 | C':2 A:.5 F:.5 | G:2 E:.5 C:.5 | F E D | C:3",
+      'C | C | C | C | G | G | G | C | F | C | G | C | F | C | G | C'] },
+  { id: 'n-greens', level: 3, title: 'Greensleeves', by: 'Traditionnel', bpb: 3, bpm: 108, pickup: 1, form: 'P A B',
+    P: ['A', '-'], A: ["C':2 D' | E':1.5 F#':.5 E' | D':2 B | G:1.5 A:.5 B | C':2 A | A:1.5 G#:.5 A | B:2 G# | E:2 A | C':2 D' | E':1.5 F#':.5 E' | D':2 B | G:1.5 A:.5 B | C':1.5 B:.5 A | G#:1.5 F#:.5 G# | A:3 | _:3", 'A | A | G | G | A | A | E | E | A | A | G | G | A | E | A | A'],
+    B: ["G':3 | G':1.5 F#':.5 E' | D':2 B | G:1.5 A:.5 B | C':2 A | A:1.5 G#:.5 A | B:2 G# | E:3 | G':3 | G':1.5 F#':.5 E' | D':2 B | G:1.5 A:.5 B | C':1.5 B:.5 A | G#:1.5 F#:.5 G# | A:3 | _:3", 'C | C | G | G | A | A | E | E | C | C | G | G | A | E | A | A'] },
+  { id: 'n-elise', level: 3, title: 'La Lettre à Élise (début)', by: 'Beethoven', bpb: 3, bpm: 108, pickup: 1, form: 'P A',
+    P: ["E':.5 D#':.5", '-'], A: ["E':.5 D#':.5 E':.5 B:.5 D':.5 C':.5 | A r:.5 C:.5 E:.5 A:.5 | B r:.5 E:.5 G#:.5 B:.5 | C' r:.5 E:.5 E':.5 D#':.5 | E':.5 D#':.5 E':.5 B:.5 D':.5 C':.5 | A r:.5 C:.5 E:.5 A:.5 | B r:.5 E:.5 C':.5 B:.5 | A:3", '- | A | E | A | - | A | E | A'] }
+];
+const TUNE_STEPS = [
+  { name: 'Note par note', tip: 'À ton rythme : l’app t’attend à chaque note.' },
+  { name: 'En rythme', tip: 'Tu suis le tempo. Si tu manques une note, la lecture t’attend puis reprend la mesure.' },
+  { name: 'Avec la main gauche', tip: 'Comme l’étape 2, avec une note grave à la main gauche au début de chaque accord.' }
+];
+const NT_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function tunePitch(s) { const m = /^([A-G])(#|b)?([,']*)$/.exec(s); if (!m) throw new Error('note ' + s); let n = 60 + NT_PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0); for (const c of m[3]) n += c === "'" ? 12 : -12; return n; }
+function noteFr(midi) { return ['Do', 'Do♯', 'Ré', 'Ré♯', 'Mi', 'Fa', 'Fa♯', 'Sol', 'Sol♯', 'La', 'Si♭', 'Si'][midi % 12]; }
+function whiteStep(n) { return Math.floor(n / 12) * 7 + [0, 0.5, 1, 1.5, 2, 3, 3.5, 4, 4.5, 5, 5.5, 6][n % 12]; }
+// Doigté de la main droite : le chemin le moins coûteux d’une note à l’autre (extension, passage du pouce).
+function tuneFingers(notes) {
+  const step = (a, b, f, g) => {
+    const d = whiteStep(b.midi) - whiteStep(a.midi), k = g - f;
+    if (b.beat - (a.beat + a.beats) >= 1) return 0.3 * Math.abs(d - k);       // un silence laisse le temps de replacer la main
+    if (d === 0) return k === 0 ? 0 : 3;
+    if (d * k > 0) { const x = Math.abs(d) - Math.abs(k), t = f === 1 || g === 1; return x >= 0 ? x * (t ? 0.55 : 1.5) + (x > 3 ? 1.5 * (x - 3) : 0) : -x * 0.9; }
+    if (d > 0 && g === 1 && f > 1 && f < 5 && d <= 2) return 1.7 + (d > 1 ? 0.5 : 0);     // pouce passé dessous
+    if (d < 0 && f === 1 && g > 1 && g < 5 && d >= -2) return 1.7 + (d < -1 ? 0.5 : 0);   // doigt passé dessus
+    return 9 + Math.abs(d);
+  };
+  const own = (n, f) => (f === 1 && isBlack(n.midi) ? 2 : 0) + (f === 5 ? 0.15 : f === 4 ? 0.1 : 0);
+  let cost = [1, 2, 3, 4, 5].map(f => own(notes[0], f)); const back = [];
+  for (let i = 1; i < notes.length; i++) {
+    const nx = [], bk = [];
+    for (let g = 1; g <= 5; g++) { let best = 1e9, from = 0; for (let f = 1; f <= 5; f++) { const c = cost[f - 1] + step(notes[i - 1], notes[i], f, g); if (c < best) { best = c; from = f; } } nx.push(best + own(notes[i], g)); bk.push(from); }
+    cost = nx; back.push(bk);
+  }
+  let f = cost.indexOf(Math.min.apply(null, cost)) + 1;
+  for (let i = notes.length - 1; i >= 0; i--) { notes[i].finger = f; if (i) f = back[i - 1][f - 1]; }
+}
+function expandTune(t) {
+  const notes = [], bars = [], bass = []; let beat = 0;
+  t.form.split(' ').forEach(p => {
+    const mel = t[p][0].split('|'), low = t[p][1].split('|');
+    mel.forEach((txt, b) => {
+      const start = beat;
+      txt.trim().split(/\s+/).forEach(tok => {
+        const q = tok.split(':'), d = q[1] ? Number(q[1]) : 1;
+        if (q[0] === '_') notes[notes.length - 1].beats += d;
+        else if (q[0] !== 'r') notes.push({ i: notes.length, midi: tunePitch(q[0]), beat: beat, beats: d, bar: bars.length });
+        beat += d;
+      });
+      let lb = start; const L = low[b].trim();
+      if (L !== '-') L.split(/\s+/).forEach(tok => { const q = tok.split(':'), d = q[1] ? Number(q[1]) : beat - start; let m = 36 + NT_PC[q[0]]; if (m < 41) m += 12; bass.push({ midi: m, beat: lb, beats: d }); lb += d; });
+      bars.push({ start: start, beats: beat - start, bass: lb - start });
+    });
+  });
+  tuneFingers(notes);
+  bass.forEach(b => { const n = notes.filter(x => Math.abs(x.beat - b.beat) < 1e-6)[0]; b.with = n ? n.i : -1; if (n) n.bass = b; });
+  const m = notes.map(n => n.midi);
+  return { notes: notes, bars: bars, bass: bass, total: beat, lo: Math.min.apply(null, m), hi: Math.max.apply(null, m), short: Math.min.apply(null, notes.map(n => n.beats)) };
+}
+
 /*CORE-END*/
 </script>
 <script>
@@ -1107,12 +1349,13 @@ function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 function r1(v) { return Math.round(v * 10) / 10; }
 
 const state = {
-  settings: { out: 'hp', tol: 'normal', click: true, check: true, loop: false, look: 'electrique' },
+  settings: { out: 'hp', tol: 'normal', click: true, check: true, loop: false, look: 'electrique', songs: 'notes' },
   rhythm: { level: 1, unlocked: 1 },   // rythme de la main droite choisi, et plus haut rythme débloqué
   chords: {},   // accords validés au micro
   songs: {},    // meilleur résultat par chanson
   tempo: {},    // dernier tempo choisi par chanson
-  disc: {}      // chansons jouées dans la tonalité du disque
+  disc: {},     // chansons jouées dans la tonalité du disque
+  tunes: {}     // mélodies : étapes réussies
 };
 const Persist = {
   key: 'dakor-piano-v1',
@@ -1127,7 +1370,7 @@ const Persist = {
       const d = JSON.parse(raw);
       Object.assign(state.settings, d.settings || {});
       state.chords = d.chords || {}; state.songs = d.songs || {}; state.tempo = d.tempo || {};
-      state.disc = d.disc || {};
+      state.disc = d.disc || {}; state.tunes = d.tunes || {};
       if (d.rhythm) state.rhythm = { level: rhythmLevel(d.rhythm.level), unlocked: rhythmLevel(d.rhythm.unlocked) };
       if (state.rhythm.level > state.rhythm.unlocked) state.rhythm.level = state.rhythm.unlocked;
       if (!TOLERANCE[state.settings.tol]) state.settings.tol = 'normal';
@@ -1154,11 +1397,12 @@ function keyboardSVG(o) {
   let w = '', b = '', t = '';
   whites.forEach((n, i) => {
     w += '<rect class="kw' + cls(n) + '" data-n="' + n + '" x="' + r1(i * kw + 0.5) + '" y="0.5" width="' + r1(kw - 1) + '" height="' + (H - 1) + '" rx="' + r1(Math.min(3.5, kw / 6)) + '"/>';
-    if (n % 12 === 0 && o.octaves && !cls(n)) t += '<text class="kc" x="' + r1(i * kw + kw / 2) + '" y="' + (H - 6) + '">Do</text>';
+    if (o.labels) t += '<text class="kc kn' + cls(n) + '" x="' + r1(i * kw + kw / 2) + '" y="' + (H - 7) + '">' + noteFr(n) + '</text>';
+    else if (n % 12 === 0 && o.octaves && !cls(n)) t += '<text class="kc" x="' + r1(i * kw + kw / 2) + '" y="' + (H - 6) + '">Do</text>';
     if (i + 1 < whites.length && whites[i + 1] - n === 2) b += '<rect class="kb' + cls(n + 1) + '" data-n="' + (n + 1) + '" x="' + r1((i + 1) * kw - bw / 2) + '" y="0" width="' + r1(bw) + '" height="' + r1(bh) + '" rx="' + r1(Math.min(3, kw / 7)) + '"/>';
   });
   const mark = (n, txt, hand) => {
-    const blk = isBlack(n), i = whites.indexOf(blk ? n - 1 : n), x = blk ? (i + 1) * kw : i * kw + kw / 2, y = blk ? bh - kw * 0.42 : H - kw * 0.55;
+    const blk = isBlack(n), i = whites.indexOf(blk ? n - 1 : n), x = blk ? (i + 1) * kw : i * kw + kw / 2, y = blk ? bh - kw * 0.42 : H - kw * 0.55 - (o.labels ? 12 : 0);
     t += '<text class="kt ' + hand + '" x="' + r1(x) + '" y="' + r1(y + kw * 0.2) + '" style="font-size:' + r1(Math.min(15, kw * (txt.length > 2 ? 0.42 : 0.6))) + 'px">' + txt + '</text>';
   };
   if (o.fingers) R.forEach((n, i) => mark(n, String(o.fingers[i]), 'r'));
@@ -1320,7 +1564,8 @@ const Midi = {
     this.on = names.length > 0; this.name = names.join(', ');
     if (!this.on) { this.held.clear(); this.light(); }
     if (was && !this.on && Player.input === 'midi' && Player.active()) { Player.pause(); Player.note('Le clavier s’est débranché. Vérifie le câble, puis relance la lecture.'); }
-    if (!was && this.on && Mic.status === 'on') Mic.stop();
+    if (was && !this.on && Tune.input === 'midi' && Tune.running() && Tune.state !== 'listen') { Tune.pause(); Tune.hint('Le clavier s’est débranché. Vérifie le câble, puis relance.'); }
+    if (!was && this.on && Mic.status === 'on') { Mic.stop(); if (Tune.running() && Tune.state !== 'listen') Tune.pause(); }
     this.changed();
   },
   message(d) {
@@ -1338,14 +1583,15 @@ const Midi = {
   notes() { return Array.from(this.held.keys()).sort((a, b) => a - b); },
   // Allume à l’écran les touches enfoncées : bonnes ou fausses pour l’accord attendu
   light() {
-    const want = Player.song && view === 'lecture' ? CHORDS[Player.ex.segs[Player.cur].chord].pcs : ChordDlg.id && $('#dlg-chord').open ? CHORDS[ChordDlg.id].pcs : null;
+    const tn = view === 'tune' && Tune.t && Tune.ex.notes[Tune.i];
+    const want = tn ? [tn.midi % 12].concat(Tune.step === 3 && tn.bass ? [tn.bass.midi % 12] : []) : Player.song && view === 'lecture' ? CHORDS[Player.ex.segs[Player.cur].chord].pcs : ChordDlg.id && $('#dlg-chord').open ? CHORDS[ChordDlg.id].pcs : null;
     $$('.kbd.live [data-n]').forEach(k => {
       const n = Number(k.getAttribute('data-n')), down = this.held.has(n);
       k.classList.toggle('is-down', down && (!want || want.indexOf(n % 12) >= 0));
       k.classList.toggle('is-wrong', down && !!want && want.indexOf(n % 12) < 0);
     });
   },
-  changed() { Board.ui(); Player.inputUI(); }
+  changed() { Board.ui(); Player.inputUI(); if (Tune.t && view === 'tune') { Tune.steps(); Tune.ui(); } }
 };
 const frList = (id, pcs) => pcs.map(p => CHORDS[id].names[p]).join(', ');
 
@@ -1353,7 +1599,7 @@ const frList = (id, pcs) => pcs.map(p => CHORDS[id].names[p]).join(', ');
    Micro et boucle d’écoute
    ============================================================ */
 const Mic = {
-  status: 'off', error: '', stream: null, analyser: null, an: null, buf: null, bytes: null, floor: 0.002, inLat: 0,
+  status: 'off', error: '', stream: null, analyser: null, an: null, buf: null, bytes: null, floor: 0.0004, inLat: 0, peak: 0,
   patience: 20000, pending: null,
   start() {
     if (this.status === 'on') return Promise.resolve(true);
@@ -1436,9 +1682,10 @@ const Ear = {
     let e = 0;
     for (let i = n - 2048; i < n; i++) e += buf[i] * buf[i];
     const rms = Math.sqrt(e / 2048);
-    Mic.floor = Math.min(0.006, Mic.floor * 1.004 + 1e-6, Math.max(rms, 0.0004));   // bruit de fond : suit les creux, remonte lentement
+    Mic.floor = Math.min(0.004, Mic.floor * 1.004 + 1e-6, Math.max(rms, 0.0001));   // bruit de fond : suit les creux, remonte lentement
+    Mic.peak = Math.max(Mic.peak * 0.995, rms);
     let cache = null;
-    const res = { buf: buf, rms: rms, loud: rms > Math.max(0.002, Mic.floor * 3), analysis() { return cache || (cache = Mic.an.analyze(buf)); } };
+    const res = { buf: buf, rms: rms, loud: rms > Math.max(0.00025, Mic.floor * 1.4), analysis() { return cache || (cache = Mic.an.analyze(buf)); } };
     this.subs.slice().forEach(fn => { try { fn(res); } catch (err) { console.error(err); } });
   }
 };
@@ -1688,6 +1935,7 @@ const Player = {
   // mesure de l’accord raté, après une mesure de décompte, et cet accord doit être gratté à nouveau, en rythme.
   // « Passer » (next = true) part de l’accord suivant, avec le même décompte.
   resume(next) {
+    if (this.hintOn) { this.hintOn = false; $('#p-note').classList.remove('is-on'); }
     $('#wait').classList.remove('is-on');
     const segs = this.ex.segs;
     let i;
@@ -1750,14 +1998,15 @@ const Player = {
     const now = Sound.ctx.currentTime;
     // attaque : le volume bondit par rapport à son enveloppe récente (nouvelle frappe)
     const env = P.env || 0;
-    if (res.loud && res.rms > env * 1.6 + 0.003) P.lastOnset = now;
+    if (res.loud && res.rms > env * 1.4 + 0.0003) P.lastOnset = now;
     P.env = Math.max(res.rms, env * 0.8);
     const waiting = P.state === 'waiting';
     if (!waiting && !(P.state === 'playing' && P.segCheck && !P.valid)) return;
     if ((now >= P.blindFrom && now < P.blindUntil) || !res.loud) { P.consec = 0; P.heard = null; return; }
     if (!waiting && P.needOnset && !(P.lastOnset >= P.curStart - 0.35)) { P.consec = 0; return; }
-    const id = P.ex.segs[P.cur].chord, chroma = res.analysis().chroma;
-    let j = judge(chroma, id, state.settings.tol);
+    const id = P.ex.segs[P.cur].chord, A = res.analysis(), chroma = A.chroma;
+    if (!A.tonal) { P.consec = 0; return; }                   // du bruit, pas des notes
+    let j = judgeHeard(A, id, state.settings.tol);
     if (!j.ok && P.acc) { const k = judge(addChroma(P.acc, chroma), id, state.settings.tol); if (k.ok) j = k; }
     P.heard = j;
     if (!j.ok) { P.consec = 0; return; }
@@ -1923,6 +2172,7 @@ const Player = {
     const id = this.ex.segs[this.cur].chord, now = Sound.ctx.currentTime;
     if (this.state === 'waiting') {
       const h = this.heard;
+      if (now - this.waitFrom > 9 && !this.hintOn) { this.hintOn = true; this.note('Je ne reconnais pas encore l’accord. Rapproche le téléphone du haut-parleur du piano, monte son volume, retire le casque et tiens les trois notes ensemble. La page Mon clavier montre ce que le micro entend.'); }
       this.ear(h && !h.ok && h.bestSim > 0.86 && h.best !== id ? 'J’entends plutôt ' + h.best + '.' : 'J’écoute…', 'is-on');
     } else if (!this.segCheck) this.ear('Changement trop rapide pour être vérifié : ralentis le tempo.', '');
     else if (this.valid) this.ear('Entendu : ' + id, 'is-ok');
@@ -2221,7 +2471,9 @@ const ChordDlg = {
     const D = ChordDlg, st = $('#chk-status');
     if (!D.on || !st) return;
     if (Sound.ctx.currentTime < D.blindUntil || !res.loud) { D.consec = 0; return; }
-    const j = judge(res.analysis().chroma, D.id, state.settings.tol);
+    const A = res.analysis();
+    if (!A.tonal) { D.consec = 0; return; }
+    const j = judgeHeard(A, D.id, state.settings.tol);
     D.tones(pc => j.tones.some(t => t.pc === pc && t.heard));
     if (j.ok) { if (++D.consec >= 3) D.win(); return; }
     D.consec = 0;
@@ -2230,6 +2482,295 @@ const ChordDlg = {
   },
   stop() { this.on = false; Ear.remove(this.hear); Midi.subs = Midi.subs.filter(f => f !== this.midi); }
 };
+
+/* ============================================================
+   Mélodies : apprendre un air note par note
+   ============================================================ */
+const FINGER = ['', 'le pouce', 'l’index', 'le majeur', 'l’annulaire', 'l’auriculaire'];
+const Tune = {
+  t: null, ex: null, step: 1, state: 'idle', i: 0, results: [], bpm: 60, spb: 1, input: 'mic', ear: new NoteEar(),
+  timer: 0, t0: 0, from: 0, blindUntil: 0, wrongs: 0, wrongAt: -1, heardAt: 0, bassAt: -9, sp: 0, clicks: 0, pos: [], row: -1, W: 0,
+
+  running() { return ['step', 'countin', 'play', 'wait', 'listen'].indexOf(this.state) >= 0; },
+  now() { return Sound.ctx ? Sound.ctx.currentTime : 0; },
+  open(id) {
+    const t = TUNES.filter(x => x.id === id)[0];
+    if (!t) return;
+    this.halt();
+    this.t = t; this.ex = expandTune(t);
+    const done = state.tunes[id] || {};
+    this.step = !done[1] ? 1 : !(done[2] >= 80) ? 2 : 3;
+    this.bpm = state.tempo[id] || this.defaultBpm();
+    $('#tn-title').textContent = t.title; $('#tn-by').textContent = t.by;
+    this.reset();
+    go('tune');
+  },
+  defaultBpm() { return clamp(Math.round(60 * this.ex.short / 0.5), 40, Math.round(this.t.bpm * 0.7)); },     // la note la plus courte dure au moins une demi-seconde
+  reset() { this.i = 0; this.results = []; this.wrongs = 0; this.state = 'idle'; ['tn-done', 'tn-wait', 'tn-hint'].forEach(k => $('#' + k).classList.remove('is-on')); },
+  setStep(n) { this.halt(); this.step = n; this.reset(); this.render(); },
+  render() { if (!this.t) return; this.steps(); this.build(); this.show(); this.ui(); },
+  steps() {
+    const done = state.tunes[this.t.id] || {}, st = TUNE_STEPS[this.step - 1];
+    $('#tn-steps').innerHTML = TUNE_STEPS.map((s, k) => { const ok = k === 0 ? done[1] : done[k + 1] >= 80; return '<button data-tstep="' + (k + 1) + '" aria-pressed="' + (this.step === k + 1) + '"><b>' + (ok ? '✓' : k + 1) + '</b> ' + s.name + '</button>'; }).join('');
+    $('#tn-tip').textContent = st.tip + (this.step === 3 && !Midi.on ? ' Au micro, seule la mélodie est vérifiée.' : '');
+  },
+
+  /* ----- départ et arrêt ----- */
+  async toggle() {
+    if (this.running()) { this.pause(); return; }
+    if (this.starting) return;
+    this.starting = true;
+    try { await this.launch(); } finally { this.starting = false; }
+  },
+  async launch() {
+    try { await Sound.ensure(); } catch (e) { this.hint('Ce navigateur ne sait pas jouer le son de l’app.'); return; }
+    if (this.state === 'done') this.reset();
+    ['tn-done', 'tn-hint'].forEach(k => $('#' + k).classList.remove('is-on'));
+    this.input = Midi.on ? 'midi' : 'mic'; this.deaf = false;
+    if (this.input === 'mic') {
+      if (Mic.status !== 'on') this.say('Demande d’accès au micro : réponds si le téléphone pose la question.', '');
+      if (await Mic.start()) Ear.add(this.hear);
+      else { this.deaf = true; this.hint(Mic.message() + ' Tu peux aussi jouer sur le clavier à l’écran.'); }
+    } else { Ear.remove(this.hear); if (Mic.status === 'on') Mic.stop(); }
+    if (view !== 'tune') return;                               // l’utilisateur est parti pendant la demande d’accès
+    this.heardAt = this.now();
+    this.ex.notes.forEach(n => Sound.key(n.midi));
+    if (this.step === 1) { this.state = 'step'; this.expect(); } else this.begin(this.ex.bars[this.ex.notes[this.i].bar]);
+    if (!this.timer) this.timer = setInterval(() => this.tick(), 25);
+    try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { this.wake = w; }).catch(() => {}); } catch (e) {}
+    this.show(); this.ui();
+  },
+  pause() { if (this.state === 'listen') this.i = 0; this.stopAll(); this.state = 'idle'; $('#tn-wait').classList.remove('is-on'); this.show(); this.ui(); },
+  halt() { if (this.timer || this.running()) this.stopAll(); this.state = 'idle'; },
+  stopAll() {
+    if (Sound.ctx) Sound.stopAll();
+    Ear.remove(this.hear);
+    if (this.timer) { clearInterval(this.timer); this.timer = 0; }
+    try { if (this.wake) { this.wake.release(); this.wake = null; } } catch (e) {}
+    this.head(-1);
+  },
+  restart() { this.stopAll(); this.reset(); this.marks(); this.show(); this.ui(); window.scrollTo(0, 0); },
+
+  /* ----- étapes 2 et 3 : jouer dans le tempo ----- */
+  begin(bar) {
+    this.spb = 60 / this.bpm;
+    const n = this.ex.notes.filter(x => x.beat >= bar.start - 1e-6)[0], t = this.now() + 0.15;
+    this.i = n.i; this.from = bar.start; this.t0 = t + this.t.bpb * this.spb;                    // une mesure de décompte
+    for (let k = 0; k < this.t.bpb; k++) Sound.click(t + k * this.spb, k === 0);
+    this.state = 'countin'; this.clicks = Math.ceil(bar.start - 1e-6); this.sp = this.ex.bass.findIndex(b => b.beat >= bar.start - 1e-6);
+    this.expect(); this.show(); this.ui();
+  },
+  at(beat) { return this.t0 + (beat - this.from) * this.spb; },
+  quiet() { return this.input === 'mic' && state.settings.out === 'hp'; },                       // au haut-parleur, l’app n’accompagne pas : elle s’entendrait
+  tick() {
+    const now = this.now(), N = this.ex.notes;
+    if (this.state === 'step' || this.state === 'wait') { this.silence(now); return; }
+    if (this.state === 'countin') { this.say('Prépare-toi : ' + Math.max(1, Math.ceil((this.t0 - now) / this.spb)), ''); if (now >= this.t0 - 0.02) { this.state = 'play'; this.ask(); } }
+    const beat = this.from + (now - this.t0) / this.spb;
+    if (now > this.t0 - 0.2) {
+      const until = beat + 0.18 / this.spb;
+      if (this.state === 'listen') while (this.np < N.length && N[this.np].beat <= until) { const n = N[this.np++]; Sound.notes([n.midi], this.at(n.beat), n.beats * this.spb * 0.96); }
+      const first = this.t.pickup ? this.t.bpb - this.t.pickup : 0;
+      while (this.clicks <= until && this.clicks < this.ex.total) { if (state.settings.click) Sound.click(this.at(this.clicks), (this.clicks + first) % this.t.bpb === 0); this.clicks++; }
+      const own = this.step === 3 && this.state !== 'listen';                                      // à l’étape 3, la main gauche est à toi
+      while (this.sp >= 0 && this.sp < this.ex.bass.length && this.ex.bass[this.sp].beat <= until) { const b = this.ex.bass[this.sp++]; if (!own && !this.quiet() || this.state === 'listen' && this.step === 3) Sound.notes([b.midi], this.at(b.beat), b.beats * this.spb * 0.95, 0.55); }
+    }
+    this.head(Math.max(this.from, beat));
+    if (this.state === 'listen') {
+      let k = this.i; while (k + 1 < N.length && now >= this.at(N[k + 1].beat)) k++;
+      if (k !== this.i) { this.i = k; this.show(true); }
+      if (beat >= this.ex.total) { this.stopAll(); this.reset(); this.show(); this.ui(); }
+      return;
+    }
+    if (this.state !== 'play') return;
+    if (this.i >= N.length) { if (beat >= this.ex.total - 0.02) this.finish(); return; }
+    if (this.deaf) { if (now >= this.at(N[this.i].beat + N[this.i].beats)) { this.i++; if (this.i < N.length) this.show(true); } return; }   // pas d’écoute : la mélodie défile
+    const n = N[this.i];
+    if (now > this.at(n.beat) + Math.max(0.5, Math.min(0.9, n.beats * this.spb * 0.9))) this.wait();
+  },
+  wait() {
+    Sound.stopAll();
+    this.state = 'wait'; this.heardAt = this.now(); this.head(-1);
+    $('#tn-wait-text').textContent = 'La lecture attend ton ' + noteFr(this.ex.notes[this.i].midi) + '. Joue-le : on reprendra la mesure après un décompte.';
+    $('#tn-wait').classList.add('is-on');
+    this.ask(); this.ui();
+  },
+  skip() { if (this.state !== 'wait') return; this.results[this.i] = 'late'; this.mark(this.i); this.after(); },
+  // Après une note rattrapée : on reprend au début de la mesure, en rythme
+  after() { $('#tn-wait').classList.remove('is-on'); this.begin(this.ex.bars[this.ex.notes[this.i].bar]); },
+
+  /* ----- ce que joue l’élève ----- */
+  expect() { const n = this.ex.notes[this.i]; if (n) this.ear.expect(n.midi % 12, this.now()); this.wrongAt = -1; if (this.state === 'step') this.ask(); },
+  // l’app attend-elle une note en ce moment ?
+  open4(now) { return this.state === 'step' || this.state === 'wait' || (this.state === 'play' && this.i < this.ex.notes.length && now >= this.at(this.ex.notes[this.i].beat) - Math.min(0.3, 0.5 * this.spb)); },
+  hear(res) {
+    const T = Tune, now = T.now();
+    $('#tn-level').style.width = r1(levelPct(res.rms)) + '%';
+    if (now < T.blindUntil || !T.open4(now) || !res.loud) return;
+    const A = res.analysis();
+    if (!A.tonal) return;
+    const r = T.ear.push(A, lastStrike(res.buf, Sound.ctx.sampleRate), now);
+    if (r === 'ok') T.good(now - 0.1 - Mic.inLat);
+    else if (r === 'wrong') T.bad(T.ear.wrong);
+  },
+  // touche reçue du clavier relié, ou touchée à l’écran
+  press(n, touch) {
+    const now = this.now();
+    if (view !== 'tune' || !this.running() || this.state === 'listen') return;
+    if (touch) this.blindUntil = now + 0.7;                    // le micro entendrait le son de l’app
+    const early = this.state === 'countin' ? this.at(this.ex.notes[this.i].beat) - now < 0.3 : this.open4(now);
+    const want = this.ex.notes[this.i], bass = want && want.bass;
+    if (!want) return;
+    if (this.step === 3 && this.input === 'midi' && bass && n % 12 === bass.midi % 12 && n < want.midi - 2) { this.bassAt = now; this.heardAt = now; if (this.melAt > now - 0.5 && this.melI === this.i) this.good(now); return; }
+    if (!early) return;
+    if (n % 12 === want.midi % 12) {
+      this.heardAt = now;
+      if (this.step === 3 && this.input === 'midi' && !touch && bass && this.bassAt < now - 0.5) { this.melAt = now; this.melI = this.i; this.say('Ajoute la main gauche : ' + noteFr(bass.midi), 'is-on'); return; }
+      this.good(now);
+    } else this.bad(n);
+  },
+  good(when) {
+    const i = this.i, N = this.ex.notes, waiting = this.state === 'wait';
+    this.heardAt = this.now(); $('#tn-hint').classList.remove('is-on');
+    if (this.state === 'countin') this.state = 'play';
+    if (this.step === 1) this.results[i] = this.wrongAt === i ? 'late' : 'ok';
+    else if (waiting) this.results[i] = 'late';
+    else if (this.results[i] !== 'late') this.results[i] = Math.abs(this.late(when - this.at(N[i].beat))) <= Math.max(0.3, 0.4 * this.spb) ? 'ok' : 'late';
+    this.mark(i); bump($('#tn-name'));
+    if (waiting) { this.after(); return; }
+    this.i++;
+    if (this.i >= N.length) { if (this.step === 1) this.finish(); return; }
+    this.expect(); this.show(true);
+    if (this.state === 'play') this.ask();
+  },
+  // Au micro, le son arrive avec un retard propre à chaque téléphone : on retire l’écart habituel (0,25 s au plus)
+  late(d) {
+    if (this.input !== 'mic') return d;
+    this.gaps = (this.gaps || []).concat([d]).slice(-9);
+    const g = this.gaps.slice().sort((a, b) => a - b);
+    return d - clamp(g[g.length >> 1], 0, 0.25);
+  },
+  bad(n) {
+    this.heardAt = this.now();
+    if (this.wrongAt !== this.i) { this.wrongAt = this.i; this.wrongs++; }
+    this.say('J’entends ' + noteFr(n) + ' : il faut ' + noteFr(this.ex.notes[this.i].midi) + '.', 'is-bad');
+    const k = $('#tn-keys [data-n="' + n + '"]');
+    if (k) { k.classList.add('is-wrong'); setTimeout(() => k.classList.remove('is-wrong'), 500); }
+  },
+  // rien reçu depuis un moment : dire pourquoi, au lieu d’attendre en silence
+  silence(now) {
+    if (this.deaf || now - this.heardAt < 8 || $('#tn-hint').classList.contains('is-on')) return;
+    this.hint(this.input === 'midi' ? 'Aucune note reçue du clavier. Joue une touche : si rien ne s’allume à l’écran, débranche puis rebranche le câble.'
+      : 'Je n’entends pas la bonne note. Rapproche le téléphone du haut-parleur du piano, monte son volume et retire le casque. La page Mon clavier montre ce que le micro entend.');
+  },
+  hint(text) { $('#tn-hint-text').textContent = text; $('#tn-hint').classList.add('is-on'); },
+  replay() { const n = this.ex.notes[this.i]; if (!n) return; Sound.ensure().then(() => { this.blindUntil = this.now() + 0.9 + Mic.tail(); this.heardAt = this.now(); Sound.notes([n.midi], 0, 0.9); }).catch(() => {}); },
+  async listen() {
+    if (this.state === 'listen') { this.pause(); return; }
+    this.stopAll(); this.reset(); this.marks();
+    try { await Sound.ensure(); } catch (e) { return; }
+    if (Mic.status === 'on') Mic.stop();
+    this.spb = 60 / (this.step === 1 ? Math.round(this.t.bpm * 0.8) : this.bpm); this.from = 0; this.t0 = this.now() + 0.4; this.np = 0; this.sp = 0; this.clicks = this.step === 1 ? 1e9 : 0;
+    this.state = 'listen';
+    this.timer = setInterval(() => this.tick(), 25);
+    this.show(true); this.ui();
+  },
+  finish() {
+    const id = this.t.id, rec = state.tunes[id] || (state.tunes[id] = {}), n = this.ex.notes.length;
+    this.stopAll(); this.state = 'done';
+    let html, win = true;
+    if (this.deaf) { html = '<strong>Mélodie terminée.</strong> Active le micro ou relie ton clavier pour que l’app vérifie tes notes.'; win = false; }
+    else if (this.step === 1) { rec[1] = true; html = '<strong>Bravo, tu as joué les ' + n + ' notes !</strong> ' + (this.wrongs ? this.wrongs + (this.wrongs > 1 ? ' hésitations.' : ' hésitation.') : 'Sans une seule erreur.'); }
+    else {
+      const ok = this.results.filter(r => r === 'ok').length, pc = Math.round(100 * ok / n);
+      rec[this.step] = Math.max(rec[this.step] || 0, pc); win = pc >= 80;
+      html = '<strong>' + ok + ' notes sur ' + n + ' dans le tempo.</strong> ' + (win ? 'Étape réussie !' : 'Il en faut 80 % pour réussir l’étape : ralentis le tempo et rejoue.');
+    }
+    Persist.save(); renderSongs();
+    $('#tn-done-text').innerHTML = html;
+    $('#tn-next').hidden = !win || this.step === 3;
+    $('#tn-done').classList.add('is-on');
+    if (win) setTimeout(() => confetti($('#tn-done'), document.body), 60);
+    this.i = 0; this.steps(); this.ui();
+    this.say(win ? 'Terminé, bien joué.' : 'Terminé.', win ? 'is-ok' : '');
+  },
+  setTempo(d) { this.bpm = clamp(this.bpm + d, 30, Math.round(this.t.bpm * 1.15)); state.tempo[this.t.id] = this.bpm; Persist.save(); if (this.state === 'play' || this.state === 'countin') { this.pause(); } this.ui(); },
+
+  /* ----- affichage ----- */
+  say(text, cls) { const k = cls + text; if (k === this.said) return; this.said = k; $('#tn-ear-text').textContent = text; $('#tn-ear').className = 'ear' + (cls ? ' ' + cls : ''); },
+  ask() { const n = this.ex.notes[this.i]; if (n && !this.deaf) this.say('À toi : ' + noteFr(n.midi) + ', avec ' + FINGER[n.finger] + (this.step === 3 && n.bass ? '. Main gauche : ' + noteFr(n.bass.midi) : ''), 'is-on'); },
+  show(scroll) {
+    const N = this.ex.notes, n = N[Math.min(this.i, N.length - 1)], x = N[this.i + 1], x2 = N[this.i + 2], b = this.step === 3 && n.bass ? [n.bass.midi] : [];
+    $('#tn-name').textContent = noteFr(n.midi);
+    $('#tn-finger').textContent = 'doigt ' + n.finger + ' (' + FINGER[n.finger].replace(/^le |^l’/, '') + ')';
+    $('#tn-nextname').textContent = x ? noteFr(x.midi) + (x2 ? ' ' + noteFr(x2.midi) : '') : 'fin';
+    const lo = this.step === 3 ? Math.min.apply(null, this.ex.bass.map(q => q.midi)) : this.ex.lo - 1, hi = this.ex.hi + 1, wide = this.step === 3;
+    $('#tn-keys').innerHTML = keyboardSVG({ lo: lo, hi: hi, right: [n.midi], left: b, fingers: [n.finger], kw: wide ? 18 : 32, h: wide ? 92 : 112, labels: !wide, octaves: wide, play: true, label: 'Joue ' + noteFr(n.midi) + ', doigt ' + n.finger }).replace('class="kbd', 'class="kbd live');
+    Midi.light();
+    $$('#tn-sheet .is-current').forEach(k => k.classList.remove('is-current'));
+    $$('#tn-sheet [data-t="' + n.i + '"]').forEach(k => k.classList.add('is-current'));
+    const p = this.pos[n.bar];
+    if (p && p.row !== this.row) {
+      this.row = p.row;
+      const svg = $$('#tn-sheet svg')[p.row];
+      if (scroll && svg) window.scrollTo({ top: Math.max(0, svg.getBoundingClientRect().top + window.scrollY - $('#tn-now').offsetHeight - 14), behavior: CALM ? 'auto' : 'smooth' });
+    }
+  },
+  mark(i) { $$('#tn-sheet [data-t="' + i + '"]').forEach(k => { k.classList.remove('is-ok', 'is-late'); if (this.results[i]) k.classList.add('is-' + this.results[i]); }); },
+  marks() { this.ex.notes.forEach(n => this.mark(n.i)); },
+  ui() {
+    const on = this.running(), b = $('#tn-play');
+    b.classList.toggle('is-playing', on); b.setAttribute('aria-label', on ? 'Mettre en pause' : 'Commencer');
+    $('#tn-tempo').style.visibility = this.step === 1 ? 'hidden' : '';
+    $('#tn-out').innerHTML = this.bpm + '<small>à la noire</small>';
+    $('#tn-listen').textContent = this.state === 'listen' ? 'Arrêter' : 'Écouter la mélodie';
+    $('#tn-input').innerHTML = Midi.on ? '<b>Clavier relié</b> : ' + esc(Midi.name) + '.' : 'L’app t’écoute au micro. Pour plus de précision, <a href="#clavier" data-go="clavier">relie ton clavier par câble</a>.';
+    if (this.state === 'listen') this.say('Écoute, et suis les touches qui s’allument.', '');
+    else if (!on && this.state !== 'done') { this.say(this.i ? 'En pause. Touche le bouton pour reprendre.' : 'Touche le bouton pour commencer.', ''); $('#tn-level').style.width = '0'; }
+  },
+  // Partition simplifiée : plus haut = plus aigu, plus long = plus longtemps
+  build() {
+    const ex = this.ex, root = $('#tn-sheet'), W = Math.max(280, Math.floor((root.clientWidth || window.innerWidth) - 16)), left = this.step === 3;
+    const need = Math.max(24 / Math.min(1, ex.short * 1.6), 34) * this.t.bpb, per = clamp(Math.floor(W / need), 1, 4), full = (W - 4) / per, bw = (full - 6) / this.t.bpb;
+    const top = 14, st = 6, bh = 15, hiS = whiteStep(ex.hi), loS = whiteStep(ex.lo), rB = top + (hiS - loS) * st + bh, H = rB + (left ? 26 : 6), y = n => top + (hiS - whiteStep(n)) * st;
+    this.W = W; this.pos = []; this.row = -1; this.geo = { top: top - 4, h: H - top, bw: bw };
+    let html = '<div class="playhead" id="tn-head"></div>';
+    for (let r = 0; r * per < ex.bars.length; r++) {
+      const bars = ex.bars.slice(r * per, (r + 1) * per); let o = '';
+      bars.forEach((bar, c) => {
+        const x0 = 2 + c * full, bi = r * per + c; this.pos[bi] = { row: r, x: x0 + 4 };
+        o += '<line class="bl" x1="' + r1(x0) + '" x2="' + r1(x0) + '" y1="' + (top - 6) + '" y2="' + (H - 2) + '"/>';
+        for (let k = 1; k < bar.beats; k++) o += '<line class="bt" x1="' + r1(x0 + 4 + k * bw) + '" x2="' + r1(x0 + 4 + k * bw) + '" y1="' + (top - 6) + '" y2="' + (H - 2) + '"/>';
+        ex.notes.filter(n => n.bar === bi).forEach(n => {
+          const x = x0 + 4 + (n.beat - bar.start) * bw, nm = noteFr(n.midi), w = Math.max(6, Math.min(n.beats, bar.start + bar.beats - n.beat) * bw - 2.5), fs = Math.min(10.5, (w - 2) / (nm.length * 0.62));
+          o += '<g class="tnn" data-t="' + n.i + '"><rect class="nt r" x="' + r1(x) + '" y="' + r1(y(n.midi)) + '" width="' + r1(w) + '" height="' + bh + '" rx="4"/>' + (fs >= 6 ? '<text x="' + r1(x + w / 2) + '" y="' + r1(y(n.midi) + bh / 2 + fs * 0.36) + '" style="font-size:' + r1(fs) + 'px">' + nm + '</text>' : '') + '</g>';
+        });
+        if (left) ex.bass.filter(b => b.beat >= bar.start - 1e-6 && b.beat < bar.start + bar.beats - 1e-6).forEach(b => { const x = x0 + 4 + (b.beat - bar.start) * bw, w = b.beats * bw - 2.5; o += '<rect class="nt l" x="' + r1(x) + '" y="' + (rB + 6) + '" width="' + r1(w) + '" height="' + bh + '" rx="4"/><text class="tnb" x="' + r1(x + 5) + '" y="' + (rB + 17) + '">' + noteFr(b.midi) + '</text>'; });
+      });
+      const xe = r1(2 + bars.length * full); o += '<line class="bl" x1="' + xe + '" x2="' + xe + '" y1="' + (top - 6) + '" y2="' + (H - 2) + '"/>';
+      html += '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Ligne ' + (r + 1) + ' : ' + ex.notes.filter(n => n.bar >= r * per && n.bar < (r + 1) * per).map(n => noteFr(n.midi)).join(' ') + '">' + o + '</svg>';
+    }
+    root.innerHTML = html; this.marks();
+  },
+  head(beat) {
+    const h = $('#tn-head'); if (!h || !this.ex) return;
+    let k = -1; if (beat >= 0) this.ex.bars.forEach((b, j) => { if (b.start <= beat + 1e-6) k = j; });
+    const p = this.pos[k], svg = p && $$('#tn-sheet svg')[p.row];
+    if (!svg) { h.classList.remove('is-on'); return; }
+    const rb = svg.getBoundingClientRect(), cb = svg.parentNode.getBoundingClientRect(), z = rb.width / this.W;
+    h.style.height = r1(this.geo.h * z) + 'px';
+    h.style.transform = 'translate(' + r1(rb.left - cb.left + (p.x + Math.min(beat - this.ex.bars[k].start, this.ex.bars[k].beats) * this.geo.bw) * z) + 'px,' + r1(rb.top - cb.top + this.geo.top * z) + 'px)';
+    h.classList.add('is-on');
+  }
+};
+Midi.subs.push(n => { if (n != null) Tune.press(n); });
+
+function tuneCard(t) {
+  const d = state.tunes[t.id] || {}, ex = expandTune(t), names = ex.notes.slice(0, 7).map(n => noteFr(n.midi));
+  return '<li><button class="song lv-' + t.level + '" data-tune="' + t.id + '"><span class="song-title">' + esc(t.title) + '</span><span class="song-artist">' + esc(t.by) + '</span>' +
+    '<span class="song-chips tune-start">' + names.join(' ') + '…</span>' +
+    '<span class="song-meta"><span class="stars" role="img" aria-label="Niveau ' + t.level + ' sur 3">' + '★★★'.slice(0, t.level) + '<i>' + '★★★'.slice(t.level) + '</i></span>' + ex.notes.length + ' notes<br><b>' + [d[1], d[2] >= 80, d[3] >= 80].map(v => (v ? '✓' : '·')).join(' ') + '</b></span></button></li>';
+}
 
 /* ============================================================
    Vue Chansons
@@ -2244,6 +2785,15 @@ function songCard(s) {
     '</button></li>';
 }
 function renderSongs() {
+  const notes = state.settings.songs !== 'chords';
+  $('#song-mode').innerHTML = [['notes', 'Note par note'], ['chords', 'Avec des accords']].map(o => '<button data-smode="' + o[0] + '" aria-pressed="' + ((o[0] === 'notes') === notes) + '">' + o[1] + '</button>').join('');
+  $('#song-lede').textContent = notes ? 'Tu joues la mélodie, une touche à la fois. L’app te montre la touche et le doigt, puis elle attend que tu joues la bonne note.'
+    : 'Tu joues les accords qui accompagnent la chanson. L’app joue avec toi et la lecture attend tant que l’accord n’est pas bon.';
+  if (notes) {
+    $('#song-filter').innerHTML = '';
+    $('#song-list').innerHTML = [1, 2, 3].map(l => '<section class="style-group st-tune"><h2 class="style-h">' + ['Pour commencer', 'Un peu plus loin', 'Pour progresser'][l - 1] + ' <small>' + TUNES.filter(t => t.level === l).length + '</small></h2><ul class="song-list">' + TUNES.filter(t => t.level === l).map(tuneCard).join('') + '</ul></section>').join('');
+    return;
+  }
   const styleOpts = [['all', 'Tous les styles', '🎶']].concat(STYLES.map(st => [st.id, st.label, st.icon]));
   $('#song-filter').innerHTML =
     '<div class="filter-row" role="group" aria-label="Style">' + styleOpts.map(o =>
@@ -2418,6 +2968,7 @@ function setSetting(key, raw) {
   Persist.save();
   $$('#dlg-settings [data-key="' + key + '"] button').forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute('data-val') === String(val))));
   Player.ui(); Player.inputUI();
+  if (Tune.t && view === 'tune') { if (Tune.running()) Tune.pause(); Tune.ui(); }
 }
 // Tonalité du morceau : facile (touches blanches) ou celle du disque
 function renderKeyPick() {
@@ -2453,7 +3004,13 @@ const Board = {
       : Midi.error === 'refus' ? 'L’accès a été refusé. Autorise les « appareils MIDI » pour cette page dans les réglages du navigateur, puis réessaie.'
       : Midi.access ? 'Aucun clavier détecté. Allume-le, vérifie le câble : il sera reconnu tout seul.' : 'Pas encore relié.';
     $('#mic-start').textContent = this.mic ? 'Arrêter l’essai au micro' : 'Essayer au micro';
-    this.heard();
+    this.heard(); this.diag();
+  },
+  // Infos à envoyer en cas de problème : navigateur, clavier vu, niveau du micro
+  diag() {
+    const el = $('#diag'); if (!el) return;
+    const tr = Mic.stream && Mic.stream.getAudioTracks()[0], st = tr && tr.getSettings ? tr.getSettings() : {}, db = Mic.peak > 0 ? Math.round(20 * Math.log10(Mic.peak)) + ' dB' : '–';
+    el.textContent = ['Navigateur : ' + navigator.userAgent, 'Câble (Web MIDI) : ' + (!Midi.supported() ? 'non géré par ce navigateur' : Midi.on ? 'relié, ' + Midi.name : Midi.error === 'refus' ? 'refusé' : Midi.access ? 'aucun clavier vu' : 'pas encore demandé'), 'Dernière note reçue par câble : ' + (Midi.strikes.length ? noteFr(Midi.strikes[Midi.strikes.length - 1].n) : 'aucune'), 'Micro : ' + (Mic.status === 'on' ? 'actif' : Mic.status === 'blocked' ? 'bloqué (' + Mic.error + ')' : 'éteint') + (tr ? ', ' + (tr.label || 'sans nom') : ''), 'Son : ' + (Sound.ctx ? Sound.ctx.sampleRate + ' Hz' : '–') + ', gain auto ' + (st.autoGainControl === undefined ? '?' : st.autoGainControl) + ', anti-bruit ' + (st.noiseSuppression === undefined ? '?' : st.noiseSuppression), 'Niveau maximum : ' + db + ', bruit de fond : ' + Math.round(20 * Math.log10(Mic.floor)) + ' dB', 'Dernière note entendue au micro : ' + (this.last || 'aucune')].join('\n');
   },
   heard() {
     const el = $('#board-heard');
@@ -2467,13 +3024,18 @@ const Board = {
     const n = $('#mic-note'); n.classList.remove('is-on');
     if (!(await Mic.start())) { $('p', n).textContent = Mic.message(); n.classList.add('is-on'); return; }
     this.mic = true; Ear.add(this.hear); this.ui();
-    $('#board-heard').textContent = 'Joue un accord, bien posé.';
+    $('#board-heard').textContent = 'Joue une note, puis un accord.';
   },
   hear(res) {
     $('#mic-level').style.width = r1(levelPct(res.rms)) + '%';
+    if ($('#diag-box').open) Board.diag();
     if (!res.loud || Midi.held.size) return;
-    const c = res.analysis().chroma, j = judge(c, 'C', 'normal');
-    if (j.bestSim > 0.84) $('#board-heard').innerHTML = 'J’entends <strong>' + j.best.replace('b', '♭') + '</strong> (' + CHORDS[j.best].fr + ')';
+    const A = res.analysis();
+    if (!A.tonal) return;
+    const j = judgeHeard(A, 'C', 'normal'), nt = noteOf(A.amp), few = nt.sal.filter((s, i) => s > 0.5 * nt.top && NT_H.every(h => !h || nt.midi - AN_LO + h !== i)).length < 2;
+    Board.last = noteFr(nt.midi);
+    if (few) $('#board-heard').innerHTML = 'J’entends <strong>' + noteFr(nt.midi) + '</strong>';
+    else if (j.bestSim > 0.84) $('#board-heard').innerHTML = 'J’entends <strong>' + j.best.replace('b', '♭') + '</strong> (' + CHORDS[j.best].fr + ')';
   },
   stop() {
     if (!this.mic) return;
@@ -2484,17 +3046,20 @@ const Board = {
 /* ============================================================
    Navigation et événements
    ============================================================ */
-const VIEWS = ['accords', 'chansons', 'clavier', 'lecture'];
+const VIEWS = ['accords', 'chansons', 'clavier', 'lecture', 'tune'];
 let view = '';
 function go(v, fromHash) {
-  if (VIEWS.indexOf(v) < 0) v = 'accords';
-  if (v === 'lecture' && !Player.song) v = 'chansons';
+  if (VIEWS.indexOf(v) < 0) v = 'chansons';
+  if ((v === 'lecture' && !Player.song) || (v === 'tune' && !Tune.t)) v = 'chansons';
+  if (v !== 'tune' && view === 'tune') Tune.halt();
   if (v !== 'lecture' && view === 'lecture') { Player.exitDemo(); Player.halt(); Original.stop(); }
   if (v !== 'clavier') Board.stop();
   view = v;
   $$('.view').forEach(s => s.classList.toggle('is-active', s.id === 'v-' + v));
   $$('.tabs a').forEach(a => { if (a.getAttribute('data-go') === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-  document.body.classList.toggle('in-player', v === 'lecture');
+  document.body.classList.toggle('in-player', v === 'lecture' || v === 'tune');
+  document.body.classList.toggle('in-tune', v === 'tune');
+  if (v === 'tune') Tune.render();
   if (v === 'lecture') { Sheet.build(); renderRhythmBar(); Player.show(Player.cur, false); Player.ui(); Player.inputUI(); }
   if (v === 'clavier') Board.ui();
   Midi.light();
@@ -2509,6 +3074,22 @@ document.addEventListener('click', e => {
   else if (t.tagName === 'DIALOG') closeDialog(t);                         // clic sur le fond
   else if ((n = hit('[data-chord]'))) ChordDlg.open(n.getAttribute('data-chord'));
   else if ((n = hit('[data-song]'))) openSong(n.getAttribute('data-song'));
+  else if ((n = hit('[data-tune]'))) Tune.open(n.getAttribute('data-tune'));
+  else if ((n = hit('[data-smode]'))) { state.settings.songs = n.getAttribute('data-smode'); Persist.save(); renderSongs(); }
+  else if ((n = hit('[data-tstep]'))) Tune.setStep(Number(n.getAttribute('data-tstep')));
+  else if (hit('#tn-play')) Tune.toggle();
+  else if (hit('#tn-restart')) Tune.restart();
+  else if (hit('#tn-back')) go('chansons');
+  else if (hit('#tn-listen')) Tune.listen();
+  else if (hit('#tn-down')) Tune.setTempo(-4);
+  else if (hit('#tn-up')) Tune.setTempo(4);
+  else if (hit('#tn-replay')) Tune.replay();
+  else if (hit('#tn-skip')) Tune.skip();
+  else if (hit('#tn-again')) { Tune.restart(); Tune.toggle(); }
+  else if (hit('#tn-next')) { Tune.setStep(Math.min(3, Tune.step + 1)); window.scrollTo(0, 0); }
+  else if (hit('#tn-settings')) openSettings();
+  else if (hit('#tn-hint-close')) { $('#tn-hint').classList.remove('is-on'); Tune.heardAt = Tune.now(); }
+  else if (hit('#diag-copy')) { Board.diag(); const b = $('#diag-copy'), ok = () => { b.textContent = 'Copié'; setTimeout(() => { b.textContent = 'Copier'; }, 1500); }; try { navigator.clipboard.writeText($('#diag').textContent).then(ok, () => {}); } catch (err) {} }
   else if ((n = hit('[data-level]'))) { songLevel = Number(n.getAttribute('data-level')); renderSongs(); }
   else if ((n = hit('[data-style]'))) { songStyle = n.getAttribute('data-style'); renderSongs(); }
   else if ((n = hit('[data-act]'))) ChordDlg.act(n.getAttribute('data-act'));
@@ -2554,21 +3135,24 @@ document.addEventListener('pointerdown', async e => {
   try { await Sound.ensure(); } catch (err) { return; }
   Sound.notes([n], 0, 1.8);
   if (state.settings.out === 'hp') ChordDlg.blindUntil = Sound.ctx.currentTime + 1.8 + Mic.tail();
+  Tune.press(n, true);
   k.classList.add('is-down'); setTimeout(() => { if (!Midi.held.has(n)) k.classList.remove('is-down'); }, 260);
 });
 document.addEventListener('keydown', e => {
   if (view === 'lecture' && e.code === 'Space' && !/^(BUTTON|INPUT|A)$/.test(e.target.tagName) && !$('dialog[open]')) { e.preventDefault(); Player.toggle(); }
+  if (view === 'tune' && e.code === 'Space' && !/^(BUTTON|INPUT|A)$/.test(e.target.tagName) && !$('dialog[open]')) { e.preventDefault(); Tune.toggle(); }
 });
 window.addEventListener('hashchange', () => go((location.hash || '').slice(1), true));
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) return;
-  Player.pause(); Board.stop(); ChordDlg.stop(); Original.stop(); Unmute.pause();
+  Player.pause(); if (Tune.running()) Tune.pause(); Board.stop(); ChordDlg.stop(); Original.stop(); Unmute.pause();
   if (location.protocol !== 'file:' && !Ear.subs.length) Mic.stop();        // en https la permission est mémorisée : on libère le micro
 });
 let resizeT = 0;
 window.addEventListener('resize', () => {
   clearTimeout(resizeT);
   resizeT = setTimeout(() => {
+    if (view === 'tune' && Tune.t && Math.max(280, Math.floor(($('#tn-sheet').clientWidth || window.innerWidth) - 16)) !== Tune.W) { Tune.build(); Tune.show(); }
     if (view !== 'lecture' || !Player.song) return;
     const w = Math.max(280, Math.floor(($('#sheet').clientWidth || window.innerWidth) - 16));
     if (w !== Sheet.W) Sheet.build();
@@ -2582,7 +3166,7 @@ applySkin();
 Persist.load().then(() => { applySkin(); renderChords(); renderSongs(); renderRhythmBar(); if (view === 'lecture' && Player.song) Sheet.build(); Player.ui(); });
 // Déjà autorisé une fois : le clavier est reconnu tout seul à l’ouverture
 if (Midi.supported() && navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'midi' }).then(p => { if (p.state === 'granted') Midi.start(); }).catch(() => {});
-window.__dakor = { Midi: Midi, Board: Board, Original: Original, Player: Player, Mic: Mic, Ear: Ear, Sound: Sound, Sheet: Sheet, ChordDlg: ChordDlg, state: state };
+window.__dakor = { Tune: Tune, Midi: Midi, Board: Board, Original: Original, Player: Player, Mic: Mic, Ear: Ear, Sound: Sound, Sheet: Sheet, ChordDlg: ChordDlg, state: state };
 </script>
 </body>
 </html>

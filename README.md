@@ -1,6 +1,9 @@
 # DAKOR Piano
 
-Application web pour jouer ses chansons au piano : 18 accords, 15 morceaux, accompagnement à deux mains et progression en 6 niveaux, jusqu'à jouer comme l'original.
+Application web pour apprendre le piano :
+
+- **Note par note** : 16 mélodies traditionnelles et classiques, en 3 étapes (à son rythme, en rythme, avec la main gauche)
+- **Avec des accords** : 18 accords et 15 chansons, à deux mains, en 6 niveaux jusqu'à jouer comme l'original
 
 La vérification se fait par un clavier relié en USB (MIDI, avec Chrome ou Edge) ou, à défaut, par le micro.
 
