@@ -137,7 +137,7 @@ h2.fam{display:inline-block;background:var(--fam);color:var(--on-color);padding:
 .filter-row.small button{padding:4px 12px;font-size:.86rem}
 .filter-row.small button[aria-pressed="true"]{background:var(--sun);color:#221A3D}
 .style-group{--st:var(--coral);--st-ink:#fff}
-.st-pop{--st:var(--violet)}.st-folk{--st:#E08A2E}.st-soul{--st:var(--sky)}.st-reggae{--st:#2FAE58}.st-fr{--st:#F0619C}.st-trad{--st:var(--sun);--st-ink:#221A3D}
+.st-pop{--st:var(--violet)}.st-folk{--st:#E08A2E}.st-soul{--st:var(--sky)}.st-reggae{--st:#2FAE58}.st-fr{--st:#F0619C}.st-film{--st:#B7803A}.st-trad{--st:var(--sun);--st-ink:#221A3D}
 h2.style-h{display:inline-flex;align-items:center;gap:8px;background:var(--st);color:var(--st-ink);padding:5px 8px 6px 14px;border:var(--bw2) solid var(--edge);border-radius:999px;box-shadow:var(--sh-2);transform:rotate(-1.5deg);margin:26px 0 4px}
 h2.style-h small{background:var(--surface);color:var(--ink);border:var(--bw2) solid var(--edge);border-radius:999px;min-width:28px;padding:0 7px;text-align:center;font-size:.8rem;line-height:1.5}
 .empty{color:var(--muted);font-weight:600;margin-top:24px}
@@ -902,6 +902,18 @@ const SONGS = [
     sections: [{ name: 'Grille', bars: 'Am G | F E7', repeat: 8 }] },
   { id: 'nowoman', style: 'reggae', title: 'No Woman, No Cry', artist: 'Bob Marley', year: 1974, bpm: 78, level: 2, disc: 0,
     sections: [{ name: 'Grille', bars: 'C G | Am F | C F | C G', repeat: 3 }] },
+  { id: 'interstellar', style: 'film', title: 'Interstellar', artist: 'Hans Zimmer', film: 'Cornfield Chase', year: 2014, bpm: 96, bpb: 3, level: 1, disc: 0, orig: { q: 'Cornfield Chase Hans Zimmer', by: 'Hans Zimmer' },
+    sections: [{ name: 'Thème', bars: 'Am | Am | Em | Em | F | F | G | G', repeat: 3 }] },
+  { id: 'inception', style: 'film', title: 'Time', artist: 'Hans Zimmer', film: 'Inception', year: 2010, bpm: 60, level: 1, disc: 0, orig: { q: 'Time Inception Hans Zimmer', by: 'Hans Zimmer' },
+    sections: [{ name: 'Thème', bars: 'Am | Em | G | D | Am | C | G | D', repeat: 3 }] },
+  { id: 'comptine', style: 'film', title: 'Comptine d’un autre été', artist: 'Yann Tiersen', film: 'Le Fabuleux Destin d’Amélie Poulain', year: 2001, bpm: 100, level: 2, disc: 0,
+    sections: [{ name: 'Grille', bars: 'Em | G | Bm | D', repeat: 6 }] },
+  { id: 'titanic', style: 'film', title: 'My Heart Will Go On', artist: 'Céline Dion', film: 'Titanic', year: 1997, bpm: 99, level: 2, disc: 4,
+    sections: [{ name: 'Couplet', bars: 'C | G | F | C G | C | G | F | F', repeat: 2 }, { name: 'Refrain', bars: 'Am | G | F | G | Am | G | F | F | Am | G | F | G | Am | Em | F | G', repeat: 1 }] },
+  { id: 'shallow', style: 'film', title: 'Shallow', artist: 'Lady Gaga', film: 'A Star Is Born', year: 2018, bpm: 96, level: 2, disc: 0,
+    sections: [{ name: 'Couplet', bars: 'Em D | G | C | G D', repeat: 3 }, { name: 'Refrain', bars: 'Am | D | G D | Em', repeat: 3 }] },
+  { id: 'skyfall', style: 'film', title: 'Skyfall', artist: 'Adele', film: 'Skyfall (James Bond)', year: 2012, bpm: 76, level: 3, disc: 3, flat: true,
+    sections: [{ name: 'Couplet', bars: 'Am F | Dm | Am F | Dm | Am F | Dm | Dm | E', repeat: 3 }] },
   { id: 'penitencier', style: 'fr', title: 'Le Pénitencier', artist: 'Traditionnel (The House of the Rising Sun)', year: 1964, bpm: 78, level: 3, orig: { q: 'Le Pénitencier Johnny Hallyday', by: 'Johnny Hallyday' },
     sections: [{ name: 'Couplet', bars: 'Am C | D F | Am C | E E | Am C | D F | Am E | Am E', repeat: 2 }] },
   { id: 'anniv', style: 'trad', title: 'Joyeux anniversaire', artist: 'Traditionnel', year: 1893, bpm: 100, bpb: 3, level: 1, orig: false,
@@ -909,7 +921,7 @@ const SONGS = [
 ];
 const LEVELS = { 1: 'Pour démarrer', 2: 'Plus de changements', 3: 'Changements rapides' };
 const STYLES = [
-  { id: 'pop', label: 'Pop', icon: '🎤' }, { id: 'rock', label: 'Rock', icon: '🎸' }, { id: 'soul', label: 'Soul', icon: '🎷' },
+  { id: 'pop', label: 'Pop', icon: '🎤' }, { id: 'rock', label: 'Rock', icon: '🎸' }, { id: 'soul', label: 'Soul', icon: '🎷' }, { id: 'film', label: 'Cinéma', icon: '🎬' },
   { id: 'reggae', label: 'Reggae', icon: '🌴' }, { id: 'fr', label: 'Chanson française', icon: '🥖' }, { id: 'trad', label: 'Traditionnel', icon: '🏕️' }
 ];
 const ROOT_FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'], ROOT_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -989,12 +1001,18 @@ const FEELS = {
   standbyme:   { g: 2, r: '--C---C-', l: 'B--BB-5-', name: 'La ligne de basse', tip: 'Tout vient de la main gauche. La droite répond sur le 2 et le 4.' },
   hitroad:     { g: 3, r: '---C-----C--', l: 'B--B--B--B--', name: 'Swing', tip: 'La basse marche sur tous les temps, l’accord claque sur le 2 et le 4.' },
   nowoman:     { g: 2, r: '-C-C-C-C', l: 'B---B---', short: true, name: 'Contretemps reggae', tip: 'Accords très courts entre les temps, basse posée sur le 1 et le 3.' },
+  interstellar: { g: 2, r: 'C-2-3-', l: 'W-----', name: 'Grands accords qui résonnent', tip: 'Mesure à trois temps. L’octave à gauche, l’accord à droite, puis ses notes une à une. Laisse tout sonner avec la pédale.' },
+  inception:   { g: 2, r: 'C---C---', l: 'W-------', name: 'Lent et ample', tip: 'Deux accords par mesure, octave tenue à gauche. Commence tout doucement et joue plus fort à chaque tour.' },
+  comptine:    { g: 2, r: '12321232', l: 'B---5---', name: 'Arpège régulier', tip: 'Les notes de l’accord tournent sans s’arrêter, la main gauche passe de la basse à la quinte.' },
+  titanic:     { g: 2, r: 'C-C-C-C-', l: 'B--5O---', name: 'Ballade', tip: 'Un accord par temps à droite. À gauche, basse, quinte et octave montent doucement.' },
+  shallow:     { g: 2, r: '12321232', l: 'B---B---', name: 'Arpège posé', tip: 'Les notes de l’accord montent et redescendent, très régulières. La basse revient sur le 3.' },
+  skyfall:     { g: 2, r: 'C-C-C-C-', l: 'W-------', name: 'Grave et solennel', tip: 'Un accord par temps, sans se presser, sur une octave profonde à gauche.' },
   penitencier: { g: 3, r: '-12321-12321', l: 'B-----B-----', name: 'Arpège à trois', tip: 'La basse, puis les notes de l’accord montent et redescendent en triolets.' }
 };
 const RHYTHM_UNLOCK = 0.8;           // part d’accords joués dans le tempo pour débloquer le niveau suivant
 function rhythmLevel(l) { l = Math.round(Number(l) || 1); return l < 1 ? 1 : l > RHYTHMS.length ? RHYTHMS.length : l; }
 function rhythmOf(level, song, bpb) {
-  const r = RHYTHMS[rhythmLevel(level) - 1], f = r.song && song && bpb === 4 && FEELS[song.id];
+  const r = RHYTHMS[rhythmLevel(level) - 1], f = r.song && song && FEELS[song.id] && FEELS[song.id].r.length === FEELS[song.id].g * bpb && FEELS[song.id];
   if (f) return { name: f.name, tip: f.tip, g: f.g, r: f.r, l: f.l, short: f.short, arp: /[123]/.test(f.r), song: true, sourced: !!f.sourced };
   const p = r[bpb] || r[4];
   return { name: r.name, tip: r.tip, g: 2, r: p.r, l: p.l, once: r.once, arp: r.arp, song: r.song };
@@ -1240,7 +1258,7 @@ class NoteEar {
 const TUNES = [
   { id: 'n-clair', level: 1, title: 'Au clair de la lune', by: 'Traditionnel', bpb: 4, bpm: 104, form: 'A A B A',
     A: ['C C C D | E:2 D:2 | C E D D | C:4', 'C | C:2 G:2 | C:2 G:2 | C'], B: ['D D D D | A,:2 A,:2 | D C B, A, | G,:4', 'G | D | G:2 D:2 | G'] },
-  { id: 'n-ode', level: 1, title: 'Hymne à la joie', by: 'Beethoven', bpb: 4, bpm: 108, form: 'A E B E',
+  { id: 'n-ode', level: 1, film: 'Piège de cristal', title: 'Hymne à la joie', by: 'Beethoven', bpb: 4, bpm: 108, form: 'A E B E',
     A: ['E E F G | G F E D | C C D E | E:1.5 D:.5 D:2', 'C | G | C | G'], E: ['E E F G | G F E D | C C D E | D:1.5 C:.5 C:2', 'C | G | C | G:2 C:2'],
     B: ['D D E C | D E:.5 F:.5 E C | D E:.5 F:.5 E D | C D G,:2', 'G | G | G | C:2 G:2'] },
   { id: 'n-maman', level: 1, title: 'Ah ! vous dirai-je, maman', by: 'Traditionnel', bpb: 4, bpm: 100, form: 'A B A',
@@ -1278,8 +1296,20 @@ const TUNES = [
   { id: 'n-greens', level: 3, title: 'Greensleeves', by: 'Traditionnel', bpb: 3, bpm: 108, pickup: 1, form: 'P A B',
     P: ['A', '-'], A: ["C':2 D' | E':1.5 F#':.5 E' | D':2 B | G:1.5 A:.5 B | C':2 A | A:1.5 G#:.5 A | B:2 G# | E:2 A | C':2 D' | E':1.5 F#':.5 E' | D':2 B | G:1.5 A:.5 B | C':1.5 B:.5 A | G#:1.5 F#:.5 G# | A:3 | _:3", 'A | A | G | G | A | A | E | E | A | A | G | G | A | E | A | A'],
     B: ["G':3 | G':1.5 F#':.5 E' | D':2 B | G:1.5 A:.5 B | C':2 A | A:1.5 G#:.5 A | B:2 G# | E:3 | G':3 | G':1.5 F#':.5 E' | D':2 B | G:1.5 A:.5 B | C':1.5 B:.5 A | G#:1.5 F#:.5 G# | A:3 | _:3", 'C | C | G | G | A | A | E | E | C | C | G | G | A | E | A | A'] },
-  { id: 'n-elise', level: 3, title: 'La Lettre à Élise (début)', by: 'Beethoven', bpb: 3, bpm: 108, pickup: 1, form: 'P A',
-    P: ["E':.5 D#':.5", '-'], A: ["E':.5 D#':.5 E':.5 B:.5 D':.5 C':.5 | A r:.5 C:.5 E:.5 A:.5 | B r:.5 E:.5 G#:.5 B:.5 | C' r:.5 E:.5 E':.5 D#':.5 | E':.5 D#':.5 E':.5 B:.5 D':.5 C':.5 | A r:.5 C:.5 E:.5 A:.5 | B r:.5 E:.5 C':.5 B:.5 | A:3", '- | A | E | A | - | A | E | A'] }
+  { id: 'n-elise', level: 3, film: 'Rosemary’s Baby', title: 'La Lettre à Élise (début)', by: 'Beethoven', bpb: 3, bpm: 108, pickup: 1, form: 'P A',
+    P: ["E':.5 D#':.5", '-'], A: ["E':.5 D#':.5 E':.5 B:.5 D':.5 C':.5 | A r:.5 C:.5 E:.5 A:.5 | B r:.5 E:.5 G#:.5 B:.5 | C' r:.5 E:.5 E':.5 D#':.5 | E':.5 D#':.5 E':.5 B:.5 D':.5 C':.5 | A r:.5 C:.5 E:.5 A:.5 | B r:.5 E:.5 C':.5 B:.5 | A:3", '- | A | E | A | - | A | E | A'] },
+  { id: 'n-zarathoustra', level: 1, film: '2001, l’Odyssée de l’espace', title: 'Ainsi parlait Zarathoustra', by: 'R. Strauss', bpb: 4, bpm: 92, form: 'A E',
+    A: ["C:4 | G:4 | C':4 | E':.5 Eb':3.5", 'C | C | C | C'], E: ["C:4 | G:4 | C':4 | Eb':.5 E':3.5", 'C | C | C | C'] },
+  { id: 'n-canon', level: 1, film: 'Des gens comme les autres', title: 'Canon', by: 'Pachelbel', bpb: 4, bpm: 84, form: 'A B E',
+    A: ["E':2 D':2 | C':2 B:2 | A:2 G:2 | A:2 B:2", 'C:2 G:2 | A:2 E:2 | F:2 C:2 | F:2 G:2'], B: ["C':2 B:2 | A:2 G:2 | F:2 E:2 | F:2 D:2", 'C:2 G:2 | A:2 E:2 | F:2 C:2 | F:2 G:2'], E: ['C:4', 'C'] },
+  { id: 'n-antre', level: 2, film: 'M le maudit', title: 'Dans l’antre du roi de la montagne', by: 'Grieg', bpb: 4, bpm: 112, form: 'A A',
+    A: ['A,:.5 B,:.5 C:.5 D:.5 E:.5 C:.5 E | D#:.5 B,:.5 D# D:.5 Bb,:.5 D | A,:.5 B,:.5 C:.5 D:.5 E:.5 C:.5 E:.5 A:.5 | G:.5 E:.5 C:.5 E:.5 G:2', 'A | A | A | C'] },
+  { id: 'n-cygnes', level: 2, film: 'Black Swan', title: 'Le Lac des cygnes', by: 'Tchaïkovski', bpb: 4, bpm: 80, form: 'A E',
+    A: ['E:2 A,:.5 B,:.5 C:.5 D:.5 | E:1.5 C:.5 E:1.5 C:.5 | E:1.5 A,:.5 C:.5 A,:.5 F,:.5 C:.5 | A,:2.5 D:.5 C:.5 B,:.5', 'A | A | F | A'], E: ['E:2 A,:.5 B,:.5 C:.5 D:.5 | E:1.5 C:.5 E:1.5 C:.5 | E:1.5 A,:.5 C:.5 A,:.5 F,:.5 C:.5 | A,:4', 'A | A | F | A'] },
+  { id: 'n-entertainer', level: 3, film: 'L’Arnaque', title: 'The Entertainer', by: 'S. Joplin', bpb: 4, bpm: 144, pickup: 1, form: 'P A B E',
+    P: ['D:.5 D#:.5', '-'], A: ["E:.5 C' E:.5 C' E:.5 C':.5 | _:2.5 C':.5 D':.5 D#':.5 | E':.5 C':.5 D':.5 E' B:.5 D' | C':3 D:.5 D#:.5", 'C | F | C:2 G:2 | C'],
+    B: ["E:.5 C' E:.5 C' E:.5 C':.5 | _:3 A:.5 G:.5 | F#:.5 A:.5 C':.5 E' D':.5 C':.5 A:.5 | D':3 D:.5 D#:.5", 'C | F | D | G'],
+    E: ["E:.5 C' E:.5 C' E:.5 C':.5 | _:2.5 C':.5 D':.5 D#':.5 | E':.5 C':.5 D':.5 E' B:.5 D' | C':4", 'C | F | C:2 G:2 | C'] }
 ];
 const TUNE_STEPS = [
   { name: 'Note par note', tip: 'À ton rythme : l’app t’attend à chaque note.' },
@@ -2767,7 +2797,7 @@ Midi.subs.push(n => { if (n != null) Tune.press(n); });
 
 function tuneCard(t) {
   const d = state.tunes[t.id] || {}, ex = expandTune(t), names = ex.notes.slice(0, 7).map(n => noteFr(n.midi));
-  return '<li><button class="song lv-' + t.level + '" data-tune="' + t.id + '"><span class="song-title">' + esc(t.title) + '</span><span class="song-artist">' + esc(t.by) + '</span>' +
+  return '<li><button class="song lv-' + t.level + '" data-tune="' + t.id + '"><span class="song-title">' + esc(t.title) + '</span><span class="song-artist">' + esc(t.by) + (t.film ? ' · 🎬 ' + esc(t.film) : '') + '</span>' +
     '<span class="song-chips tune-start">' + names.join(' ') + '…</span>' +
     '<span class="song-meta"><span class="stars" role="img" aria-label="Niveau ' + t.level + ' sur 3">' + '★★★'.slice(0, t.level) + '<i>' + '★★★'.slice(t.level) + '</i></span>' + ex.notes.length + ' notes<br><b>' + [d[1], d[2] >= 80, d[3] >= 80].map(v => (v ? '✓' : '·')).join(' ') + '</b></span></button></li>';
 }
@@ -2775,11 +2805,11 @@ function tuneCard(t) {
 /* ============================================================
    Vue Chansons
    ============================================================ */
-let songLevel = 0, songStyle = 'all';
+let songLevel = 0, songStyle = 'all', tuneFilter = 'all';
 function songCard(s) {
   const best = state.songs[s.id], k = songInKey(s, state.disc[s.id]);
   return '<li><button class="song lv-' + s.level + '" data-song="' + s.id + '">' +
-    '<span class="song-title">' + esc(s.title) + '</span><span class="song-artist">' + esc(s.artist) + '</span>' +
+    '<span class="song-title">' + esc(s.title) + '</span><span class="song-artist">' + esc(s.artist) + (s.film ? ' · 🎬 ' + esc(s.film) : '') + '</span>' +
     '<span class="song-chips">' + songChords(k).map(c => '<span class="chip fam-' + CHORDS[c].fam + (state.chords[c] ? ' is-known' : '') + '">' + c.replace('b', '♭').replace('#', '♯') + '</span>').join('') + '</span>' +
     '<span class="song-meta"><span class="stars" role="img" aria-label="Niveau ' + s.level + ' sur 3">' + '★★★'.slice(0, s.level) + '<i>' + '★★★'.slice(s.level) + '</i></span>' + s.bpm + ' à la noire' + (best ? '<br><b>' + best.ok + '/' + best.total + ' accords</b>' : '') + '</span>' +
     '</button></li>';
@@ -2790,8 +2820,10 @@ function renderSongs() {
   $('#song-lede').textContent = notes ? 'Tu joues la mélodie, une touche à la fois. L’app te montre la touche et le doigt, puis elle attend que tu joues la bonne note.'
     : 'Tu joues les accords qui accompagnent la chanson. L’app joue avec toi et la lecture attend tant que l’accord n’est pas bon.';
   if (notes) {
-    $('#song-filter').innerHTML = '';
-    $('#song-list').innerHTML = [1, 2, 3].map(l => '<section class="style-group st-tune"><h2 class="style-h">' + ['Pour commencer', 'Un peu plus loin', 'Pour progresser'][l - 1] + ' <small>' + TUNES.filter(t => t.level === l).length + '</small></h2><ul class="song-list">' + TUNES.filter(t => t.level === l).map(tuneCard).join('') + '</ul></section>').join('');
+    $('#song-filter').innerHTML = '<div class="filter-row" role="group" aria-label="Choix">' + [['all', 'Toutes'], ['film', '🎬 Cinéma'], ['1', '★'], ['2', '★★'], ['3', '★★★']].map(o =>
+      '<button data-tfilter="' + o[0] + '" aria-pressed="' + (tuneFilter === o[0]) + '"' + (/\d/.test(o[0]) ? ' aria-label="Niveau ' + o[0] + '"' : '') + '>' + o[1] + '</button>').join('') + '</div>';
+    const pool = TUNES.filter(t => tuneFilter === 'all' || (tuneFilter === 'film' ? t.film : String(t.level) === tuneFilter));
+    $('#song-list').innerHTML = [1, 2, 3].map(l => { const L = pool.filter(t => t.level === l); return !L.length ? '' : '<section class="style-group st-tune"><h2 class="style-h">' + ['Pour commencer', 'Un peu plus loin', 'Pour progresser'][l - 1] + ' <small>' + L.length + '</small></h2><ul class="song-list">' + L.map(tuneCard).join('') + '</ul></section>'; }).join('');
     return;
   }
   const styleOpts = [['all', 'Tous les styles', '🎶']].concat(STYLES.map(st => [st.id, st.label, st.icon]));
@@ -3076,6 +3108,7 @@ document.addEventListener('click', e => {
   else if ((n = hit('[data-song]'))) openSong(n.getAttribute('data-song'));
   else if ((n = hit('[data-tune]'))) Tune.open(n.getAttribute('data-tune'));
   else if ((n = hit('[data-smode]'))) { state.settings.songs = n.getAttribute('data-smode'); Persist.save(); renderSongs(); }
+  else if ((n = hit('[data-tfilter]'))) { tuneFilter = n.getAttribute('data-tfilter'); renderSongs(); }
   else if ((n = hit('[data-tstep]'))) Tune.setStep(Number(n.getAttribute('data-tstep')));
   else if (hit('#tn-play')) Tune.toggle();
   else if (hit('#tn-restart')) Tune.restart();

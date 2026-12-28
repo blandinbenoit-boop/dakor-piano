@@ -2,8 +2,8 @@
 
 Application web pour apprendre le piano :
 
-- **Note par note** : 16 mélodies traditionnelles et classiques, en 3 étapes (à son rythme, en rythme, avec la main gauche)
-- **Avec des accords** : 18 accords et 15 chansons, à deux mains, en 6 niveaux jusqu'à jouer comme l'original
+- **Note par note** : 21 mélodies traditionnelles et classiques, en 3 étapes (à son rythme, en rythme, avec la main gauche)
+- **Avec des accords** : 18 accords et 21 morceaux, à deux mains, en 6 niveaux jusqu'à jouer comme l'original
 
 La vérification se fait par un clavier relié en USB (MIDI, avec Chrome ou Edge) ou, à défaut, par le micro.
 
