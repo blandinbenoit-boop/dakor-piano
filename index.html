@@ -618,6 +618,10 @@ body.in-tune #tr-chords,body:not(.in-tune) #tr-tune{display:none!important}
 .diag pre{white-space:pre-wrap;word-break:break-word;font:500 .78rem/1.5 var(--mono,monospace);background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px;margin:0 0 12px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
+
+.diag h4{margin:18px 0 4px}
+#rec-out{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+#rec-out audio{width:100%;max-width:360px}
 </style>
 </head>
 <body>
@@ -681,6 +685,10 @@ body.in-tune #tr-chords,body:not(.in-tune) #tr-tune{display:none!important}
       <p>Active l’essai au micro ou relie le clavier, joue quelques notes, puis copie ces lignes et envoie-les.</p>
       <pre id="diag"></pre>
       <button class="btn" id="diag-copy">Copier</button>
+      <h4>Fais écouter ton piano</h4>
+      <p>Touche le bouton, puis joue quelques notes séparées et un accord pendant 8 secondes. L’enregistrement reste sur ton appareil : à toi de l’envoyer si tu veux de l’aide.</p>
+      <button class="btn" id="rec-start">Enregistrer 8 secondes</button>
+      <div id="rec-out" aria-live="polite"></div>
     </details>
   </section>
 
@@ -1134,7 +1142,7 @@ function makeAnalyzer(fs) {
 const peak = (i, j) => { let m = 0; for (; i < j; i++) if (amp[i] > m) m = amp[i]; return m; };
       // une fenêtre haute ne compte que s’il n’y a rien de fort en dessous : sinon on y lirait des harmoniques
       const wins = [0, 12, 24].filter(o => peak(o, o + W) >= 0.3 * max && peak(0, o) < 0.3 * max).map(o => chromaOf(amp.subarray(o, o + W)));
-      return { rms: rms, amp: amp, chroma: wins[0] || chromaOf(amp.subarray(0, W)), chromas: wins, tonal: max > 0.00012 && max > 4.5 * mid };
+      return { rms: rms, amp: amp, mid: mid, chroma: wins[0] || chromaOf(amp.subarray(0, W)), chromas: wins, tonal: max > 0.00012 && max > 4.5 * mid };
     }
   };
 }
@@ -1215,40 +1223,100 @@ function noteOf(amp) {
   return { midi: best < 0 ? -1 : AN_LO + best, sal: sal, top: best < 0 ? 0 : sal[best], max: max };
 }
 // Dernière frappe dans les 0,3 s écoulées : saut brusque d’énergie dans l’aigu (le marteau). Renvoie son ancienneté en s, ou -1.
-function lastStrike(buf, fs) {
-  const hop = Math.round(fs * 0.01), K = 34, N = buf.length, e = [];
-  for (let k = 0; k < K; k++) { let s = 0; for (let i = N - (K - k) * hop; i < N - (K - k - 1) * hop; i++) { const d = buf[i] - buf[i - 1]; s += d * d; } e.push(Math.sqrt(s / hop)); }
-  for (let k = K - 1; k >= 5; k--) {
-    const prev = (e[k - 2] + e[k - 3] + e[k - 4] + e[k - 5]) / 4;
-    if (e[k] > 1.45 * prev + 0.00003 && e[k] >= e[k - 1]) { let j = k; while (j > 5 && e[j - 1] > 1.2 * prev) j--; return (K - j) * 0.01; }
-  }
-  return -1;
-}
 // Suit une mélodie au micro. expect(pc) fixe la note attendue ; push() est appelé à chaque analyse.
+// Instants (en s avant la fin du son) où la note `midi` a été frappée. On suit ses harmoniques sur des fenêtres courtes :
+// une nouvelle frappe les fait toutes remonter d’un coup, même liée, avec la pédale ou très douce.
+const ON_W = 1024, ON_TOP = 1900;
+let onTab = {};
+function strikesOf(buf, fs, midi, noise) {
+  const key = midi + '/' + fs;
+  let T = onTab[key];
+  if (!T) {
+    const f = midiHz(midi), W = Math.round(ON_W * fs / 48000), hs = [];
+    for (let h = 1; h <= 6 && (h === 1 || f * h < ON_TOP); h++) {
+      const c = new Float32Array(W), q = new Float32Array(W), w = 2 * Math.PI * f * h / fs;
+      for (let i = 0; i < W; i++) { const g = (0.5 - 0.5 * Math.cos(2 * Math.PI * (i + 0.5) / W)) * 4 / W; c[i] = g * Math.cos(w * i); q[i] = g * Math.sin(w * i); }
+      hs.push({ c: c, q: q });
+    }
+    T = onTab[key] = { W: W, hop: Math.round(fs * 0.01), hs: hs };
+  }
+  const W = T.W, hop = T.hop, N = buf.length, n = Math.min(32, Math.floor((N - W) / hop) + 1), A = T.hs.map(() => new Float32Array(n));
+  let top = 0;
+  T.hs.forEach((h, j) => {
+    for (let k = 0; k < n; k++) {
+      const o = N - W - (n - 1 - k) * hop; let re = 0, im = 0;
+      for (let i = 0; i < W; i++) { const x = buf[o + i]; re += x * h.c[i]; im += x * h.q[i]; }
+      const m = A[j][k] = Math.sqrt(re * re + im * im);
+      if (m > top) top = m;
+    }
+  });
+  const eps = Math.max(0.00004, 0.02 * top, 4 * (noise || 0)), flux = new Float32Array(n), out = [];
+  for (let k = 3; k < n; k++) { let f = 0; for (let j = 0; j < A.length; j++) f += Math.max(0, Math.log((A[j][k] + eps) / (Math.min(A[j][k - 2], A[j][k - 3]) + eps))); flux[k] = f / A.length; }
+  for (let k = 3; k < n; k++) {
+    if (flux[k] < ON_MIN) continue;
+    let peak = true;
+    for (let d = -4; d <= 4; d++) if (k + d >= 0 && k + d < n && (flux[k + d] > flux[k] || (flux[k + d] === flux[k] && d < 0))) peak = false;
+    if (peak) out.push({ age: ((n - 1 - k) * hop + W / 2) / fs + 0.01, force: flux[k] });
+  }
+  return out;                                                  // de la plus ancienne à la plus récente
+}
+const ON_MIN = 0.3, NOTE_CLEAR = 7, NOTE_SIDE = 0.3;
 class NoteEar {
   constructor() { this.reset(); }
-  reset() { this.pc = -1; this.prev = -1; this.since = 0; this.run = 0; this.bad = 0; this.wrong = -1; this.hist = []; }
-  expect(pc, t) { this.prev = this.pc; this.pc = pc; this.since = t; this.run = 0; this.bad = 0; this.wrong = -1; this.hist = []; }
-  // res : analyse ; strike : ancienneté de la dernière frappe ; renvoie 'ok', 'wrong' ou ''
-  push(res, strike, t) {
-    const nt = noteOf(res.amp), hit = strike >= 0 ? t - strike : -1;
-    let own = 0, ownSal = 0;                                     // la note attendue, à n’importe quelle octave
-    for (let i = ((this.pc - AN_LO) % 12 + 12) % 12; i < res.amp.length; i += 12) { if (res.amp[i] > own) own = res.amp[i]; if (nt.sal[i] > ownSal) ownSal = nt.sal[i]; }
-    // la note vient-elle de repartir ? On compare au creux récent, une fois l’attaque précédente passée.
-    let low = own;
+  reset() { this.last = -9; this.pc = -1; this.prev = -1; this.next = []; this.since = 0; this.hitAt = -9; this.run = 0; this.bad = 0; this.wrong = -1; this.hist = []; this.jump = 1; this.path = 0; this.pathRun = 0; this.pathAt = -9; }
+  // pc : note attendue ; next : les deux suivantes, pour se recaler si une note est passée inaperçue
+  expect(pc, t, next) { this.prev = this.pc; this.pc = pc; this.next = next || []; this.since = t; this.run = 0; this.bad = 0; this.wrong = -1; this.hist = []; this.path = 0; this.pathRun = 0; this.pathAt = -9; }
+  // dernière frappe de cette touche après la note précédente, ou -1
+  hit(buf, fs, midi, t) {
+    const s = strikesOf(buf, fs, midi, this.noise);
+    let best = -1, f = 0;
+    for (let k = 0; k < s.length; k++) { const at = t - s[k].age; if (at > this.hitAt + 0.12 && s[k].force > f) { f = s[k].force; best = at; } }
+    return best;                                               // la plus nette
+  }
+  // res : analyse ; buf, fs : le son ; renvoie 'ok', 'wrong' ou ''. Avec 'ok', jump dit de combien de notes avancer.
+  push(res, buf, fs, t) {
+    const nt = noteOf(res.amp), slow = t - this.last > 0.09;       // appareil lent : une seule image, si la frappe est nette
+    this.last = t; this.noise = res.mid || 0;
+    let own = 0, ownSal = 0, ownMidi = -1;                       // la note attendue, à n’importe quelle octave
+    for (let i = ((this.pc - AN_LO) % 12 + 12) % 12; i < res.amp.length; i += 12) { if (res.amp[i] > own) own = res.amp[i]; if (nt.sal[i] > ownSal) { ownSal = nt.sal[i]; ownMidi = AN_LO + i; } }
+    let low = own;                                               // vient-elle de repartir ? on compare au creux récent
     this.hist = this.hist.filter(h => t - h.t < 0.6);
     this.hist.forEach(h => { if (h.a < low) low = h.a; });
     if (t > this.since + 0.1) this.hist.push({ t: t, a: own });
-    if (!res.tonal || nt.midi < 0) { this.run = 0; return ''; }
-    const heard = nt.midi % 12, fresh = hit > this.since + 0.03, again = this.prev === this.pc, rise = own > (again ? 1.22 : 1.6) * low + 0.00002;
-    let good = false;
-    if (heard === this.pc) good = !again || fresh || rise;    // note répétée : il faut une nouvelle frappe
-    else if (ownSal > 0.55 * nt.top && rise) good = true;                     // la note précédente (ou la basse) sonne encore par-dessus
-    if (good) { this.wrong = -1; this.bad = 0; if (++this.run >= 2) return 'ok'; return ''; }
+    if (!res.tonal || nt.midi < 0 || nt.max < NOTE_CLEAR * this.noise) { this.run = 0; return ''; }     // un souffle ou un bruit, pas une note
+    // une touche garde sa hauteur : le spectre est étroit d’un côté au moins. Une voix glisse et déborde des deux.
+    const k = nt.midi - AN_LO, side = Math.min(k > 0 ? res.amp[k - 1] : 9, k + 1 < res.amp.length ? res.amp[k + 1] : 9);
+    if (side > NOTE_SIDE * res.amp[k]) { this.run = 0; return ''; }
+    const heard = nt.midi % 12, again = this.prev === this.pc, rise = own > 1.6 * low + 0.00002;
+    let good = false, at = -1;
+    if (heard === this.pc) { at = this.hit(buf, fs, nt.midi, t); good = !again || at >= 0; }      // note répétée : il faut une nouvelle frappe
+    else if (ownMidi >= 0 && ownSal > 0.5 * nt.top) {                                             // la note précédente (ou la basse) sonne encore par-dessus
+      at = this.hit(buf, fs, ownMidi, t);
+      good = again ? at >= 0 : rise;
+    }
+    if (good) {
+      this.wrong = -1; this.bad = 0;
+      if (++this.run >= 2 || (slow && at >= 0 && heard === this.pc)) return this.take(1, at, t);
+      return '';
+    }
     this.run = 0;
+    // Recalage : on entend nettement la suite de la mélodie. La note attendue a donc été jouée sans être reconnue.
+    const want = this.next[this.path];
+    const weak = this.next[0] === this.prev && (this.next[1] === undefined || this.next[1] === this.prev);   // ce ne serait que la note d’avant qui sonne encore
+    if (want !== undefined && heard === want && want !== this.pc && !weak) {
+      const h = this.hit(buf, fs, nt.midi, t);
+      if (h > this.pathAt + 0.12 && (this.pathSeen === want || slow)) {      // une vraie frappe, après la précédente, vue deux fois
+        this.path++; this.pathAt = h; this.pathRun = t;
+        if (this.path >= 2) return this.take(this.path + 1, h, t);
+      }
+    }
+    this.pathSeen = heard;
+    // une répétition oubliée ou confondue : la note suivante, tenue un instant, suffit
+    if (again && this.path === 1 && heard === this.next[0] && t - this.pathRun > 0.1) return this.take(2, this.pathAt, t);
     if (heard !== this.pc && heard !== this.prev && t > this.since + 0.25) { if (this.wrong === nt.midi) this.bad++; else { this.wrong = nt.midi; this.bad = 1; } if (this.bad === 6) return 'wrong'; }
     return '';
   }
+  take(n, at, t) { this.jump = n; this.hitAt = at >= 0 ? at : t - 0.06; return 'ok'; }
 }
 
 /* ============================================================
@@ -1309,7 +1377,36 @@ const TUNES = [
   { id: 'n-entertainer', level: 3, film: 'L’Arnaque', title: 'The Entertainer', by: 'S. Joplin', bpb: 4, bpm: 144, pickup: 1, form: 'P A B E',
     P: ['D:.5 D#:.5', '-'], A: ["E:.5 C' E:.5 C' E:.5 C':.5 | _:2.5 C':.5 D':.5 D#':.5 | E':.5 C':.5 D':.5 E' B:.5 D' | C':3 D:.5 D#:.5", 'C | F | C:2 G:2 | C'],
     B: ["E:.5 C' E:.5 C' E:.5 C':.5 | _:3 A:.5 G:.5 | F#:.5 A:.5 C':.5 E' D':.5 C':.5 A:.5 | D':3 D:.5 D#:.5", 'C | F | D | G'],
-    E: ["E:.5 C' E:.5 C' E:.5 C':.5 | _:2.5 C':.5 D':.5 D#':.5 | E':.5 C':.5 D':.5 E' B:.5 D' | C':4", 'C | F | C:2 G:2 | C'] }
+    E: ["E:.5 C' E:.5 C' E:.5 C':.5 | _:2.5 C':.5 D':.5 D#':.5 | E':.5 C':.5 D':.5 E' B:.5 D' | C':4", 'C | F | C:2 G:2 | C'] },
+  { id: 'n-tabac', level: 1, title: 'J’ai du bon tabac', by: 'Traditionnel', bpb: 4, bpm: 120, form: 'A B B A',
+    A: ['C D E C | D:2 D E | F:2 F:2 | E:2 E:2 | C D E C | D:2 D E | F:2 G:2 | C:4', 'C | G | F | C | C | G | F:2 G:2 | C'], B: ['G:2 G F | E:2 D E | F:2 G:2 | D:4', 'C | C | F | G'] },
+  { id: 'n-aurevoir', level: 1, title: 'Ce n’est qu’un au revoir', by: 'Traditionnel', bpb: 4, bpm: 96, pickup: 1, form: 'P A',
+    P: ['G,', '-'], A: ['C:1.5 C:.5 C E | D:1.5 C:.5 D E | C:1.5 C:.5 E G | A:3 A | G:1.5 E:.5 E C | D:1.5 C:.5 D E | C:1.5 A,:.5 A, G, | C:3 A | G:1.5 E:.5 E C | D:1.5 C:.5 D A | G:1.5 E:.5 E G | A:3 A | G:1.5 E:.5 E C | D:1.5 C:.5 D E | C:1.5 A,:.5 A, G, | C:4', 'C | G | C | F | C | G | F:2 G:2 | C | C | G | C | F | C | G | F:2 G:2 | C'] },
+  { id: 'n-donna', level: 1, title: 'La donna è mobile (thème)', by: 'Verdi', bpb: 3, bpm: 126, form: 'A A',
+    A: ['E E E | G:1.5 F:.5 D | D D D | F:1.5 E:.5 C', 'C | G | G | C'] },
+  { id: 'n-cinquieme', level: 1, title: '5e symphonie (début)', by: 'Beethoven', bpb: 2, bpm: 100, form: 'A',
+    A: ["r:.5 E:.5 E:.5 E:.5 | C:2 | r:.5 D:.5 D:.5 D:.5 | B,:2 | _:2 | r:.5 E:.5 E:.5 E:.5 | C:.5 F:.5 F:.5 F:.5 | E:.5 C':.5 C':.5 C':.5 | A:2 | r:.5 E:.5 E:.5 E:.5 | B,:.5 F:.5 F:.5 F:.5 | E:.5 D':.5 D':.5 D':.5 | B:2", '- | A | - | E | E | - | A | A | A | - | E | E | E'] },
+  { id: 'n-bonnie', level: 2, title: 'My Bonnie', by: 'Traditionnel', bpb: 3, bpm: 126, pickup: 1, form: 'P A',
+    P: ['G', '-'], A: ["E' D' C' | D' C' A | G E:2 | _:2 G | E' D' C' | C' B C' | D':3 | _:2 G | E' D' C' | D' C' A | G E:2 | _:2 G | A D' C' | B A B | C':3", 'C | F | C | C | C | C | G | G | C | F | C | C | F | G | C'] },
+  { id: 'n-mariage', level: 2, title: 'Marche nuptiale', by: 'Wagner', bpb: 4, bpm: 88, form: 'A E',
+    A: ["G C':.75 C':.25 C':2 | G D':.75 B:.25 C':2 | G C':.75 F':.25 F' E':.75 D':.25 | C' B:.75 C':.25 D':2", 'C | G:2 C:2 | C:2 F:2 | G'],
+    E: ["G C':.75 C':.25 C':2 | G D':.75 B:.25 C':2 | G C':.75 E':.25 G' E':.75 C':.25 | A D':.75 E':.25 C':2", 'C | G:2 C:2 | C | F:1 G:1 C:2'] },
+  { id: 'n-toreador', level: 2, title: 'Toréador (refrain de Carmen)', by: 'Bizet', bpb: 4, bpm: 108, form: 'A A',
+    A: ['G A:.75 G:.25 E E | E:.75 D:.25 E:.75 F:.25 E:2 | F D:.75 G:.25 E:2 | C A,:.75 D:.25 G,:2', 'C | C | G:2 C:2 | D:2 G:2'] },
+  { id: 'n-menuet', level: 2, title: 'Menuet en sol', by: 'C. Petzold (longtemps attribué à Bach)', bpb: 3, bpm: 120, form: 'A E',
+    A: ["D' G:.5 A:.5 B:.5 C':.5 | D' G G | E' C':.5 D':.5 E':.5 F#':.5 | G' G G | C' D':.5 C':.5 B:.5 A:.5 | B C':.5 B:.5 A:.5 G:.5 | F# G:.5 A:.5 B:.5 G:.5 | A:3", 'G | B | C | B | A | G | D | D'],
+    E: ["D' G:.5 A:.5 B:.5 C':.5 | D' G G | E' C':.5 D':.5 E':.5 F#':.5 | G' G G | C' D':.5 C':.5 B:.5 A:.5 | B C':.5 B:.5 A:.5 G:.5 | A B:.5 A:.5 G:.5 F#:.5 | G:3", 'G | B | C | B | A | G | D | G'] },
+  { id: 'n-nachtmusik', level: 2, title: 'Petite musique de nuit (début)', by: 'Mozart', bpb: 4, bpm: 126, form: 'A A',
+    A: ['C r:.5 G,:.5 C r:.5 G,:.5 | C:.5 G,:.5 C:.5 E:.5 G r | F r:.5 D:.5 F r:.5 D:.5 | F:.5 D:.5 B,:.5 D:.5 G, r', 'C | C | G | G'] },
+  { id: 'n-quarante', level: 3, title: 'Symphonie n° 40 (thème)', by: 'Mozart', bpb: 4, bpm: 126, pickup: 1, form: 'P A',
+    P: ['F:.5 E:.5', '-'], A: ["E F:.5 E:.5 E F:.5 E:.5 | E C' r C':.5 B:.5 | A A:.5 G:.5 F F:.5 E:.5 | D D r E:.5 D:.5 | D E:.5 D:.5 D E:.5 D:.5 | D B r B:.5 A:.5 | G# G#:.5 F:.5 E E:.5 D:.5 | C C r:2", 'A | A | D | D | E | E | E | A'] },
+  { id: 'n-korob', level: 3, title: 'Korobeïniki (l’air de Tetris)', by: 'Traditionnel russe', bpb: 4, bpm: 132, form: 'A A',
+    A: ["E' B:.5 C':.5 D' C':.5 B:.5 | A A:.5 C':.5 E' D':.5 C':.5 | B:1.5 C':.5 D' E' | C' A A:2 | D':1.5 F':.5 A' G':.5 F':.5 | E':1.5 C':.5 E' D':.5 C':.5 | B B:.5 C':.5 D' E' | C' A A:2", 'E | A | E | A | D | C | E | A'] },
+  { id: 'n-turque', level: 3, title: 'Marche turque (début)', by: 'Mozart', bpb: 4, bpm: 116, pickup: 2, form: 'P A E',
+    P: ['B:.5 A:.5 G#:.5 A:.5', '-'], A: ["C':2 D':.5 C':.5 B:.5 C':.5 | E':2 F':.5 E':.5 D#':.5 E':.5 | B':.5 A':.5 G#':.5 A':.5 B':.5 A':.5 G#':.5 A':.5 | C'':2 B:.5 A:.5 G#:.5 A:.5", 'A | A | A | A'],
+    E: ["C':2 D':.5 C':.5 B:.5 C':.5 | E':2 F':.5 E':.5 D#':.5 E':.5 | B':.5 A':.5 G#':.5 A':.5 B':.5 A':.5 G#':.5 A':.5 | C'':4", 'A | A | A | A'] },
+  { id: 'n-cancan', level: 3, title: 'French cancan', by: 'Offenbach', bpb: 4, bpm: 132, form: 'A A E',
+    A: ["C:2 D:.5 F:.5 E:.5 D:.5 | G G G:.5 A:.5 E:.5 F:.5 | D D D:.5 F:.5 E:.5 D:.5 | C:.5 C':.5 B:.5 A:.5 G:.5 F:.5 E:.5 D:.5", 'C | C | G | C:2 G:2'], E: ['C:4', 'C'] }
 ];
 const TUNE_STEPS = [
   { name: 'Note par note', tip: 'À ton rythme : l’app t’attend à chaque note.' },
@@ -1545,7 +1642,7 @@ const Sound = {
   chord(id, when, cut, left) { const c = CHORDS[id]; return this.notes(left ? c.rh.concat([c.bass]) : c.rh, when, cut); },
   click(when, accent) {
     const ctx = this.ctx, t = Math.max(when, ctx.currentTime + 0.005), o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = 'sine'; o.frequency.value = accent ? 2100 : 1600;       // bien au-dessus de la bande d’analyse (131–523 Hz)
+    o.type = 'sine'; o.frequency.value = accent ? 4400 : 3400;       // bien au-dessus des fréquences suivies par l’écoute (moins de 2 100 Hz)
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(accent ? 0.22 : 0.13, t + 0.003);
     g.gain.exponentialRampToValueAtTime(0.0008, t + 0.045);
@@ -1629,7 +1726,7 @@ const frList = (id, pcs) => pcs.map(p => CHORDS[id].names[p]).join(', ');
    Micro et boucle d’écoute
    ============================================================ */
 const Mic = {
-  status: 'off', error: '', stream: null, analyser: null, an: null, buf: null, bytes: null, floor: 0.0004, inLat: 0, peak: 0,
+  status: 'off', error: '', stream: null, analyser: null, an: null, buf: null, bytes: null, inLat: 0, peak: 0,
   patience: 20000, pending: null,
   start() {
     if (this.status === 'on') return Promise.resolve(true);
@@ -1712,10 +1809,9 @@ const Ear = {
     let e = 0;
     for (let i = n - 2048; i < n; i++) e += buf[i] * buf[i];
     const rms = Math.sqrt(e / 2048);
-    Mic.floor = Math.min(0.004, Mic.floor * 1.004 + 1e-6, Math.max(rms, 0.0001));   // bruit de fond : suit les creux, remonte lentement
     Mic.peak = Math.max(Mic.peak * 0.995, rms);
     let cache = null;
-    const res = { buf: buf, rms: rms, loud: rms > Math.max(0.00025, Mic.floor * 1.4), analysis() { return cache || (cache = Mic.an.analyze(buf)); } };
+    const res = { buf: buf, rms: rms, loud: rms > 0.0002, analysis() { return cache || (cache = Mic.an.analyze(buf)); } };
     this.subs.slice().forEach(fn => { try { fn(res); } catch (err) { console.error(err); } });
   }
 };
@@ -1805,7 +1901,6 @@ const Sheet = {
 /* ============================================================
    Lecteur : joue la grille, écoute, s’arrête si l’accord manque
    ============================================================ */
-const GUIDE = 0.45;   // durée de l’accord guide quand le son sort au haut-parleur (s)
 const LEAD = 0.07;    // avance de programmation du segment suivant (s)
 // Joue ce que font les deux mains pendant un accord
 function playHands(seg, bpb, level, song, t, spb) {
@@ -1843,10 +1938,10 @@ const Player = {
     const minBeats = Math.max(2, Math.min.apply(null, this.ex.segs.map(s => s.beats)));
     return clamp(Math.round(60 * minBeats / 2.2), 40, this.song.bpm);
   },
-  // au haut-parleur avec le micro : l’app joue un accord guide puis se tait pour écouter
+  // au haut-parleur avec le micro : l’app se tait et t’écoute dès le début de l’accord (sinon elle s’entendrait elle-même)
   guided() { return this.checking && this.input === 'mic' && state.settings.out === 'hp'; },
   left() { return usesLeft(playLevel(), this.song, this.ex.bpb); },
-  minDur() { return this.input === 'midi' ? 0.35 : state.settings.out === 'hp' ? GUIDE + Mic.tail() + 0.5 : 0.85; },
+  minDur() { return this.input === 'midi' ? 0.35 : 0.85; },
   note(text) { $('#p-note-text').textContent = text; $('#p-note').classList.add('is-on'); },
 
   async toggle() {
@@ -1875,7 +1970,7 @@ const Player = {
         Ear.add(this.hear);
         if (state.settings.out === 'hp' && !this.hinted) {
           this.hinted = true;
-          this.note('Au haut-parleur, l’app joue l’accord brièvement puis se tait pour t’écouter. Avec un clavier relié par câble, elle joue en continu avec toi et reçoit les notes exactes : voir la page Mon clavier.');
+          this.note('Au haut-parleur, l’app te laisse jouer seul et t’écoute : elle ne garde que le battement. Au casque (à choisir dans les réglages) ou avec un clavier relié par câble, elle joue avec toi.');
         }
       } else this.note(Mic.message() + ' En attendant, la lecture continue sans vérification.');
     }
@@ -1902,11 +1997,7 @@ const Player = {
   // Programme le son du segment i, qui démarre à l’instant t. Renvoie l’instant de fin.
   schedule(i, t) {
     const seg = this.ex.segs[i], spb = this.spb, dur = seg.beats * spb;
-    if (this.guided()) {
-      Sound.chord(seg.chord, t, Math.min(GUIDE, dur), this.left());          // accord guide, puis silence pour écouter
-    } else {
-      playHands(seg, this.ex.bpb, playLevel(), this.song, t, spb);
-    }
+    if (!this.guided()) playHands(seg, this.ex.bpb, playLevel(), this.song, t, spb);
     if (state.settings.click || (this.demo && rhythmOf(this.demo, this.song, this.ex.bpb).short)) {   // le contretemps n’a de sens qu’avec le battement
       for (let k = 0; k < seg.beats; k++) {
         if (Number.isInteger(seg.offset + k)) Sound.click(t + k * spb, (seg.offset + k) % this.ex.bpb === 0);
@@ -1923,8 +2014,7 @@ const Player = {
     this.needOnset = this.onsetFor === i;
     if (this.needOnset) this.onsetFor = -1;
     this.acc = rhythmOf(playLevel(), this.song, this.ex.bpb).arp ? new Float32Array(12) : null;
-    if (this.guided()) { this.blindFrom = t - 0.05; this.blindUntil = t + Math.min(GUIDE, seg.beats * this.spb) + Mic.tail(); }
-    else { this.blindFrom = 0; this.blindUntil = 0; }
+    this.blindFrom = 0; this.blindUntil = 0;
     this.show(i, true);
   },
   tick() {
@@ -2630,17 +2720,17 @@ const Tune = {
   after() { $('#tn-wait').classList.remove('is-on'); this.begin(this.ex.bars[this.ex.notes[this.i].bar]); },
 
   /* ----- ce que joue l’élève ----- */
-  expect() { const n = this.ex.notes[this.i]; if (n) this.ear.expect(n.midi % 12, this.now()); this.wrongAt = -1; if (this.state === 'step') this.ask(); },
+  expect() { const n = this.ex.notes[this.i]; if (n) this.ear.expect(n.midi % 12, this.now(), this.ex.notes.slice(this.i + 1, this.i + 3).map(x => x.midi % 12)); this.wrongAt = -1; if (this.state === 'step') this.ask(); },
   // l’app attend-elle une note en ce moment ?
   open4(now) { return this.state === 'step' || this.state === 'wait' || (this.state === 'play' && this.i < this.ex.notes.length && now >= this.at(this.ex.notes[this.i].beat) - Math.min(0.3, 0.5 * this.spb)); },
   hear(res) {
     const T = Tune, now = T.now();
     $('#tn-level').style.width = r1(levelPct(res.rms)) + '%';
-    if (now < T.blindUntil || !T.open4(now) || !res.loud) return;
+    if (now < T.blindUntil || !T.open4(now)) return;
     const A = res.analysis();
     if (!A.tonal) return;
-    const r = T.ear.push(A, lastStrike(res.buf, Sound.ctx.sampleRate), now);
-    if (r === 'ok') T.good(now - 0.1 - Mic.inLat);
+    const r = T.ear.push(A, res.buf, Sound.ctx.sampleRate, now);
+    if (r === 'ok') { T.catchUp(T.ear.jump - 1); T.good(now - 0.1 - Mic.inLat); }
     else if (r === 'wrong') T.bad(T.ear.wrong);
   },
   // touche reçue du clavier relié, ou touchée à l’écran
@@ -2658,6 +2748,11 @@ const Tune = {
       if (this.step === 3 && this.input === 'midi' && !touch && bass && this.bassAt < now - 0.5) { this.melAt = now; this.melI = this.i; this.say('Ajoute la main gauche : ' + noteFr(bass.midi), 'is-on'); return; }
       this.good(now);
     } else this.bad(n);
+  },
+  // notes jouées mais pas reconnues : l’élève est déjà plus loin, on le rejoint au lieu de le bloquer
+  catchUp(k) {
+    if (this.state === 'wait') return;
+    for (; k > 0 && this.i < this.ex.notes.length - 1; k--) { this.results[this.i] = 'late'; this.mark(this.i); this.i++; }
   },
   good(when) {
     const i = this.i, N = this.ex.notes, waiting = this.state === 'wait';
@@ -2978,7 +3073,7 @@ function pickRhythm(n) {
    ============================================================ */
 const SETTINGS = [
   { key: 'check', title: 'Vérification de ton jeu', text: 'Activée, la lecture s’arrête tant que tu n’as pas joué le bon accord. L’app utilise ton clavier s’il est relié, sinon le micro.', opts: [[true, 'Activée'], [false, 'Désactivée']] },
-  { key: 'out', title: 'Sortie du son (avec le micro)', text: 'Au haut-parleur, l’app joue l’accord brièvement puis se tait pour t’écouter : sinon elle entendrait son propre son. Au casque, elle joue en continu avec toi.', opts: [['hp', 'Haut-parleur'], ['casque', 'Casque ou écouteurs']] },
+  { key: 'out', title: 'Sortie du son (avec le micro)', text: 'Au haut-parleur, l’app te laisse jouer seul et t’écoute : sinon elle entendrait son propre son. Au casque, elle joue avec toi.', opts: [['hp', 'Haut-parleur'], ['casque', 'Casque ou écouteurs']] },
   { key: 'tol', title: 'Tolérance', text: 'Souple accepte les fausses notes et n’exige pas la main gauche. Normale accepte une fausse note par accord. Stricte n’en accepte aucune.', opts: Object.keys(TOLERANCE).map(k => [k, TOLERANCE[k].label]) },
   { key: 'click', title: 'Métronome', text: '', opts: [[true, 'Avec'], [false, 'Sans']] },
   { key: 'loop', title: 'À la fin de la chanson', text: '', opts: [[false, 'S’arrêter'], [true, 'Reprendre au début']] },
@@ -3020,6 +3115,14 @@ function pickTone(v) {
 /* ============================================================
    Page « Mon clavier » : relier l’instrument et l’essayer
    ============================================================ */
+function wavOf(parts, fs) {
+  const n = parts.reduce((a, p) => a + p.length, 0), v = new DataView(new ArrayBuffer(44 + n * 2)), str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, fs, true); v.setUint32(28, fs * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+  let o = 44;
+  parts.forEach(p => { for (let i = 0; i < p.length; i++, o += 2) v.setInt16(o, clamp(p[i], -1, 1) * 32767, true); });
+  return v.buffer;
+}
 const Board = {
   mic: false,
   render() {
@@ -3042,7 +3145,35 @@ const Board = {
   diag() {
     const el = $('#diag'); if (!el) return;
     const tr = Mic.stream && Mic.stream.getAudioTracks()[0], st = tr && tr.getSettings ? tr.getSettings() : {}, db = Mic.peak > 0 ? Math.round(20 * Math.log10(Mic.peak)) + ' dB' : '–';
-    el.textContent = ['Navigateur : ' + navigator.userAgent, 'Câble (Web MIDI) : ' + (!Midi.supported() ? 'non géré par ce navigateur' : Midi.on ? 'relié, ' + Midi.name : Midi.error === 'refus' ? 'refusé' : Midi.access ? 'aucun clavier vu' : 'pas encore demandé'), 'Dernière note reçue par câble : ' + (Midi.strikes.length ? noteFr(Midi.strikes[Midi.strikes.length - 1].n) : 'aucune'), 'Micro : ' + (Mic.status === 'on' ? 'actif' : Mic.status === 'blocked' ? 'bloqué (' + Mic.error + ')' : 'éteint') + (tr ? ', ' + (tr.label || 'sans nom') : ''), 'Son : ' + (Sound.ctx ? Sound.ctx.sampleRate + ' Hz' : '–') + ', gain auto ' + (st.autoGainControl === undefined ? '?' : st.autoGainControl) + ', anti-bruit ' + (st.noiseSuppression === undefined ? '?' : st.noiseSuppression), 'Niveau maximum : ' + db + ', bruit de fond : ' + Math.round(20 * Math.log10(Mic.floor)) + ' dB', 'Dernière note entendue au micro : ' + (this.last || 'aucune')].join('\n');
+    el.textContent = ['Navigateur : ' + navigator.userAgent, 'Câble (Web MIDI) : ' + (!Midi.supported() ? 'non géré par ce navigateur' : Midi.on ? 'relié, ' + Midi.name : Midi.error === 'refus' ? 'refusé' : Midi.access ? 'aucun clavier vu' : 'pas encore demandé'), 'Dernière note reçue par câble : ' + (Midi.strikes.length ? noteFr(Midi.strikes[Midi.strikes.length - 1].n) : 'aucune'), 'Micro : ' + (Mic.status === 'on' ? 'actif' : Mic.status === 'blocked' ? 'bloqué (' + Mic.error + ')' : 'éteint') + (tr ? ', ' + (tr.label || 'sans nom') : ''), 'Son : ' + (Sound.ctx ? Sound.ctx.sampleRate + ' Hz' : '–') + ', gain auto ' + (st.autoGainControl === undefined ? '?' : st.autoGainControl) + ', anti-bruit ' + (st.noiseSuppression === undefined ? '?' : st.noiseSuppression), 'Niveau maximum : ' + db, 'Dernière note entendue au micro : ' + (this.last || 'aucune')].join('\n');
+  },
+  // Enregistre 8 s de ce que le micro capte, dans un fichier WAV qui reste sur l’appareil tant qu’on ne le partage pas
+  async record() {
+    const b = $('#rec-start'), out = $('#rec-out');
+    if (this.rec) return;
+    if (!(await Mic.start())) { out.textContent = Mic.message(); return; }
+    this.rec = true; out.textContent = '';
+    if (!this.mic) { this.mic = true; Ear.add(this.hear); this.ui(); }
+    const ctx = Sound.ctx, node = ctx.createScriptProcessor(4096, 1, 1), src = ctx.createMediaStreamSource(Mic.stream), mute = ctx.createGain(), parts = [], want = Math.round(8 * ctx.sampleRate);
+    let got = 0;
+    mute.gain.value = 0;
+    await new Promise(done => {
+      const guard = setTimeout(done, 12000);
+      node.onaudioprocess = e => {
+        if (got >= want) return;
+        parts.push(new Float32Array(e.inputBuffer.getChannelData(0))); got += 4096;
+        b.textContent = 'Joue… ' + Math.max(0, Math.ceil((want - got) / ctx.sampleRate));
+        if (got >= want) { clearTimeout(guard); done(); }
+      };
+      src.connect(node); node.connect(mute); mute.connect(ctx.destination);
+    });
+    [src, node, mute].forEach(n => { try { n.disconnect(); } catch (e) {} });
+    this.rec = false; b.textContent = 'Recommencer l’enregistrement';
+    if (!got) { out.textContent = 'Rien n’a été capté. Ferme les autres applis qui utilisent le micro, puis réessaie.'; return; }
+    const file = new File([wavOf(parts, ctx.sampleRate)], 'dakor-piano-essai.wav', { type: 'audio/wav' });
+    if (this.url) URL.revokeObjectURL(this.url);
+    this.url = URL.createObjectURL(file); this.file = file;
+    out.innerHTML = '<audio controls src="' + this.url + '"></audio><a class="btn" id="rec-save" download="dakor-piano-essai.wav" href="' + this.url + '">Télécharger</a>' + (navigator.canShare && navigator.canShare({ files: [file] }) ? '<button class="btn" id="rec-share">Partager</button>' : '');
   },
   heard() {
     const el = $('#board-heard');
@@ -3122,6 +3253,8 @@ document.addEventListener('click', e => {
   else if (hit('#tn-next')) { Tune.setStep(Math.min(3, Tune.step + 1)); window.scrollTo(0, 0); }
   else if (hit('#tn-settings')) openSettings();
   else if (hit('#tn-hint-close')) { $('#tn-hint').classList.remove('is-on'); Tune.heardAt = Tune.now(); }
+  else if (hit('#rec-start')) Board.record();
+  else if (hit('#rec-share')) { navigator.share({ files: [Board.file], title: 'Essai du micro DAKOR Piano' }).catch(() => {}); }
   else if (hit('#diag-copy')) { Board.diag(); const b = $('#diag-copy'), ok = () => { b.textContent = 'Copié'; setTimeout(() => { b.textContent = 'Copier'; }, 1500); }; try { navigator.clipboard.writeText($('#diag').textContent).then(ok, () => {}); } catch (err) {} }
   else if ((n = hit('[data-level]'))) { songLevel = Number(n.getAttribute('data-level')); renderSongs(); }
   else if ((n = hit('[data-style]'))) { songStyle = n.getAttribute('data-style'); renderSongs(); }
